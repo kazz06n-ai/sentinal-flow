@@ -239,6 +239,7 @@ def render_monitor_dashboard(
     filter_label: str,
     filter_classes: list,
     min_anom: float,
+    interactive_triage: bool = True,
 ):
     """Render live KPIs, Altair charts, and filtered alert cards into placeholders."""
     alerts = st.session_state.alerts_history
@@ -364,13 +365,14 @@ def render_monitor_dashboard(
                 if "true_label" in alert:
                     st.caption(f"Ground Truth (Replay Corpus): `{alert['true_label']}`")
 
-                tc1, tc2 = st.columns(2)
-                if tc1.button("✅ Acknowledge", key=f"ack_{idx}", use_container_width=True):
-                    st.session_state.alerts_history[idx]["triaged"] = "Acknowledged"
-                    st.rerun()
-                if tc2.button("🚫 False Positive", key=f"fp_{idx}", use_container_width=True):
-                    st.session_state.alerts_history[idx]["triaged"] = "False Positive"
-                    st.rerun()
+                if interactive_triage:
+                    tc1, tc2 = st.columns(2)
+                    if tc1.button("✅ Acknowledge", key=f"ack_{idx}", use_container_width=True):
+                        st.session_state.alerts_history[idx]["triaged"] = "Acknowledged"
+                        st.rerun()
+                    if tc2.button("🚫 False Positive", key=f"fp_{idx}", use_container_width=True):
+                        st.session_state.alerts_history[idx]["triaged"] = "False Positive"
+                        st.rerun()
 
 
 # --- TAB 1: LIVE THREAT MONITOR ---
@@ -424,6 +426,7 @@ with tab_monitor:
         f_label,
         f_classes,
         f_min_anom,
+        interactive_triage=not st.session_state.is_replaying,
     )
 
     # Live incremental replay loop
@@ -469,6 +472,7 @@ with tab_monitor:
                     f_label,
                     f_classes,
                     f_min_anom,
+                    interactive_triage=False,
                 )
                 status_bar.progress((i + 1) / len(sample_batch), text=f"Scored flow {i + 1}/{len(sample_batch)}...")
                 time.sleep(1.0 / replay_rate)

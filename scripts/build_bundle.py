@@ -4,9 +4,15 @@ Step 25: Utility script to build or rebuild models/sentinelflow_v1.joblib.
 """
 
 from pathlib import Path
-from sentinelflow.models.decision import decide
-from scripts.train_models import run_training_pipeline
+import sys
+
+# Ensure project root is on sys.path when invoked as `python scripts/build_bundle.py`
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import joblib
+from scripts.train_models import run_training_pipeline
 
 
 def main():

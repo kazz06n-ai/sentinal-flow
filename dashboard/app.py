@@ -12,7 +12,6 @@ from datetime import datetime
 from pathlib import Path
 import time
 import joblib
-import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
@@ -178,8 +177,6 @@ with col_right:
     st.subheader("🚨 Live Security Alert Feed")
     if st.session_state.alerts_history:
         for alert in reversed(st.session_state.alerts_history[-10:]):
-            label_type = alert['label']
-            badge_class = "badge-critical" if label_type == 'known_attack' else "badge-unknown"
             header_title = f"{alert.get('class') or 'Novel Zero-Day Threat'}"
 
             with st.expander(f"[{alert['timestamp']}] {header_title} (Anomaly: {alert['anomaly_score']:.3f})", expanded=True):

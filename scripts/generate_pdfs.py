@@ -483,97 +483,136 @@ def build_project_report_pdf(browser_exe: str) -> Path:
     return pdf_path
 
 
-def build_code_file_pdf(browser_exe: str) -> Path:
-    print("Building SentinelFlow_Code_File.pdf ...")
+def extract_lines(rel_path: str, start: int, end: int) -> str:
+    """Return exact line slice from a repository file."""
+    lines = (ROOT / rel_path).read_text(encoding="utf-8").splitlines()
+    return "\n".join(lines[start - 1 : end])
 
-    sections = [
-        ("1. Core Python Package (src/sentinelflow)", [
-            "src/sentinelflow/__init__.py",
-            "src/sentinelflow/data/clean.py",
-            "src/sentinelflow/features/pipeline.py",
-            "src/sentinelflow/explain/reasons.py",
-            "src/sentinelflow/explain/threats.py",
-            "src/sentinelflow/models/decision.py",
-            "src/sentinelflow/api/main.py",
-        ]),
-        ("2. Interactive SOC Dashboard & Theme", [
-            "dashboard/app.py",
-            ".streamlit/config.toml",
-        ]),
-        ("3. Pipeline, EDA, Training & Bundling Scripts", [
-            "scripts/generate_cicids_flows.py",
-            "scripts/run_sql_analytics.py",
-            "scripts/eda_analysis.py",
-            "scripts/train_models.py",
-            "scripts/build_bundle.py",
-        ]),
-        ("4. Database Schema & SQL Analytics Library", [
-            "sql/schema.sql",
-            "sql/queries/01_attack_share.sql",
-            "sql/queries/02_duration_packets_bytes.sql",
-            "sql/queries/03_protocol_breakdown.sql",
-            "sql/queries/04_top_destination_ports.sql",
-            "sql/queries/05_p99_duration.sql",
-            "sql/queries/06_join_severity.sql",
-            "sql/queries/07_packet_size_vs_overall.sql",
-            "sql/queries/08_rolling_flows_per_minute.sql",
-        ]),
-        ("5. Automated Test Suite (tests/)", [
-            "tests/test_clean.py",
-            "tests/test_pipeline.py",
-            "tests/test_decision.py",
-            "tests/test_api.py",
-            "tests/test_smoke.py",
-        ]),
-        ("6. Packaging & Docker Deployment", [
-            "pyproject.toml",
-            "requirements.txt",
-            "requirements-api.txt",
-            "docker/Dockerfile",
-            "docker/docker-compose.yml",
-        ]),
-    ]
+
+def render_snippet(title: str, rel_path: str, snippet: str, start_line: int = 1) -> str:
+    """Render a compact syntax-highlighted code excerpt with an explanatory header."""
+    fpath = ROOT / rel_path
+    total_lines = len(fpath.read_text(encoding="utf-8").splitlines())
+    try:
+        lexer = get_lexer_for_filename(fpath.name, stripall=False)
+    except Exception:
+        lexer = TextLexer()
+    formatter = HtmlFormatter(style="friendly", linenos="inline", linenostart=start_line, cssclass="codehilite")
+    highlighted = highlight(snippet, lexer, formatter)
+    return (
+        f'<div class="snippet-block">'
+        f'<div class="file-header"><span>{html.escape(title)} — <code>{html.escape(rel_path)}</code></span>'
+        f'<span>Lines {start_line}–{start_line + len(snippet.splitlines()) - 1} (of {total_lines})</span></div>'
+        f'<div class="code-box">{highlighted}</div>'
+        f'</div>'
+    )
+
+
+def build_code_file_pdf(browser_exe: str) -> Path:
+    print("Building SentinelFlow_Code_File.pdf (Database Diagram + Explained Code Walkthrough) ...")
 
     formatter = HtmlFormatter(style="friendly", linenos="inline", cssclass="codehilite")
     pygments_css = formatter.get_style_defs(".codehilite")
 
-    manifest_rows = []
-    body_blocks = []
-    total_files = 0
-    total_lines = 0
+    db_erd_svg = """
+    <svg viewBox="0 0 880 390" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="erd-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+          <path d="M0,0 L9,3.5 L0,7 Z" fill="#0284c7"/>
+        </marker>
+      </defs>
 
-    for sec_title, rel_paths in sections:
-        body_blocks.append(f'<div class="page-break"></div><h1>{html.escape(sec_title)}</h1>')
-        for rel_path in rel_paths:
-            fpath = ROOT / rel_path
-            if not fpath.exists():
-                continue
-            code_text = fpath.read_text(encoding="utf-8")
-            line_count = len(code_text.splitlines())
-            total_files += 1
-            total_lines += line_count
-            manifest_rows.append(
-                f"<tr><td><code>{html.escape(rel_path)}</code></td><td>{line_count}</td><td>{html.escape(sec_title.split('.', 1)[1].strip())}</td></tr>"
-            )
-            try:
-                lexer = get_lexer_for_filename(fpath.name, stripall=False)
-            except Exception:
-                lexer = TextLexer()
-            highlighted = highlight(code_text, lexer, formatter)
-            body_blocks.append(
-                f'<div class="file-header"><span>{html.escape(rel_path)}</span><span>{line_count} lines</span></div>'
-                f'<div class="code-box">{highlighted}</div>'
-            )
+      <!-- Table 1: flows -->
+      <rect x="12" y="14" width="380" height="275" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <rect x="12" y="14" width="380" height="32" rx="7" fill="#0f172a"/>
+      <rect x="12" y="36" width="380" height="10" fill="#0f172a"/>
+      <text x="24" y="35" font-size="12" font-weight="700" fill="#f8fafc">TABLE: flows (113,950 rows · 75 columns)</text>
+
+      <text x="24" y="64" font-size="9.5" font-weight="700" fill="#0369a1">PK*  flow_id</text>
+      <text x="245" y="64" font-size="9" fill="#475569">BIGINT (unique row ID)</text>
+      <text x="24" y="81" font-size="9.5" font-weight="700" fill="#b45309">IDX  destination_port</text>
+      <text x="245" y="81" font-size="9" fill="#475569">BIGINT (0 – 65535)</text>
+      <text x="24" y="98" font-size="9.5" font-weight="700" fill="#7c3aed">FK   attack_group</text>
+      <text x="245" y="98" font-size="9" fill="#475569">TEXT (indexed canonical target)</text>
+      <text x="24" y="115" font-size="9.5" fill="#1e293b">     label</text>
+      <text x="245" y="115" font-size="9" fill="#475569">TEXT (raw CICIDS2017 label)</text>
+
+      <line x1="20" y1="125" x2="384" y2="125" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="24" y="141" font-size="9" font-weight="700" fill="#334155">Grouped Flow Feature Columns (71 numeric features):</text>
+      <text x="24" y="158" font-size="8.7" fill="#334155">• Duration &amp; Rates: flow_duration (BIGINT), flow_bytes_s, flow_packets_s</text>
+      <text x="24" y="174" font-size="8.7" fill="#334155">• Packet Counts &amp; Bytes: total_fwd_packets, total_backward_packets,</text>
+      <text x="32" y="187" font-size="8.7" fill="#334155">total_length_of_fwd_packets, total_length_of_bwd_packets</text>
+      <text x="24" y="203" font-size="8.7" fill="#334155">• Packet Length Stats: fwd/bwd_packet_length_{max,min,mean,std},</text>
+      <text x="32" y="216" font-size="8.7" fill="#334155">packet_length_{mean,std,variance}, average_packet_size</text>
+      <text x="24" y="232" font-size="8.7" fill="#334155">• Inter-Arrival Times: flow_iat_*, fwd_iat_*, bwd_iat_* (DOUBLE)</text>
+      <text x="24" y="248" font-size="8.7" fill="#334155">• TCP Flags &amp; Window: syn/fin/rst/psh/ack_flag_count, init_win_bytes_*</text>
+      <text x="24" y="264" font-size="8.7" fill="#334155">• Subflow &amp; Timing: subflow_fwd/bwd_*, active_*, idle_* (DOUBLE)</text>
+      <text x="24" y="281" font-size="8.3" font-weight="600" fill="#0284c7">Indexes: idx_flows_attack_group, idx_flows_destination_port</text>
+
+      <!-- Relationship line N:1 -->
+      <line x1="392" y1="95" x2="518" y2="95" stroke="#0284c7" stroke-width="2.2" marker-end="url(#erd-arrow)"/>
+      <text x="404" y="88" font-size="9.5" font-weight="700" fill="#0f172a">N</text>
+      <text x="502" y="88" font-size="9.5" font-weight="700" fill="#0f172a">1</text>
+      <rect x="406" y="102" width="104" height="28" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1"/>
+      <text x="458" y="114" text-anchor="middle" font-size="8" font-weight="700" fill="#0369a1">JOIN ON</text>
+      <text x="458" y="125" text-anchor="middle" font-size="7.8" fill="#0369a1">attack_group</text>
+
+      <!-- Table 2: attack_groups -->
+      <rect x="522" y="14" width="345" height="175" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <rect x="522" y="14" width="345" height="32" rx="7" fill="#0369a1"/>
+      <rect x="522" y="36" width="345" height="10" fill="#0369a1"/>
+      <text x="534" y="35" font-size="12" font-weight="700" fill="#f8fafc">TABLE: attack_groups (8 lookup rows)</text>
+
+      <text x="534" y="65" font-size="9.5" font-weight="700" fill="#0369a1">PK   attack_group</text>
+      <text x="680" y="65" font-size="9" fill="#475569">TEXT PRIMARY KEY</text>
+      <text x="534" y="83" font-size="9.5" fill="#1e293b">     severity</text>
+      <text x="680" y="83" font-size="9" fill="#475569">TEXT NOT NULL (Low/Med/High/Crit)</text>
+      <text x="534" y="101" font-size="9.5" fill="#1e293b">     description</text>
+      <text x="680" y="101" font-size="9" fill="#475569">TEXT NOT NULL</text>
+
+      <line x1="530" y1="112" x2="858" y2="112" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="534" y="128" font-size="8.6" font-weight="700" fill="#334155">Seeded Taxonomy Values:</text>
+      <text x="534" y="144" font-size="8.4" fill="#334155">• Critical: DDoS, Botnet, Other (Infiltration/Heartbleed)</text>
+      <text x="534" y="159" font-size="8.4" fill="#334155">• High: DoS, BruteForce, WebAttack</text>
+      <text x="534" y="174" font-size="8.4" fill="#334155">• Medium: PortScan   |   Low: Benign</text>
+
+      <!-- Supporting Data & ML Stores -->
+      <rect x="522" y="205" width="345" height="84" rx="7" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+      <text x="534" y="224" font-size="10" font-weight="700" fill="#0f172a">Supporting Analytics &amp; ML Tracking Stores</text>
+      <text x="534" y="241" font-size="8.6" fill="#334155">• data/sentinelflow.db — SQLite mirror for local SQL queries</text>
+      <text x="534" y="256" font-size="8.6" fill="#334155">• data/processed/flows.parquet — Float32 columnar ML dataset</text>
+      <text x="534" y="271" font-size="8.6" fill="#334155">• data/mlflow.db &amp; data/optuna_study.db — Experiment &amp; CV stores</text>
+
+      <!-- Bottom SQL Analytics Flow -->
+      <rect x="12" y="305" width="855" height="72" rx="7" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5"/>
+      <text x="26" y="325" font-size="10.5" font-weight="700" fill="#0369a1">SQL Analytics Library (sql/queries/01_*.sql – 08_*.sql) → PostgreSQL 16 &amp; SQLite</text>
+      <text x="26" y="343" font-size="8.8" fill="#1e293b">Q1: Traffic Share (%)  |  Q2: Avg Duration, Packets &amp; Bytes  |  Q3: Port Breakdown  |  Q4: Top-3 Ports (ROW_NUMBER Window)</text>
+      <text x="26" y="360" font-size="8.8" fill="#1e293b">Q5: Duration &gt; 99th Percentile (PERCENTILE_CONT)  |  Q6: Severity JOIN  |  Q7: Group vs Overall Avg (OVER ())  |  Q8: Rolling 5-Window Avg</text>
+    </svg>
+    """
+
+    # Concise, high-signal snippets
+    snip_clean = extract_lines("src/sentinelflow/data/clean.py", 30, 82)
+    snip_pipeline = extract_lines("src/sentinelflow/features/pipeline.py", 36, 76)
+    snip_decision = extract_lines("src/sentinelflow/models/decision.py", 68, 119)
+    snip_reasons = extract_lines("src/sentinelflow/explain/reasons.py", 28, 58)
+    snip_api = extract_lines("src/sentinelflow/api/main.py", 81, 127)
+    snip_dash = extract_lines("dashboard/app.py", 102, 130)
+    snip_train = extract_lines("scripts/train_models.py", 188, 220)
+    snip_anom = extract_lines("scripts/train_models.py", 290, 326)
+    snip_sql = extract_lines("sql/queries/04_top_destination_ports.sql", 1, 18)
+    snip_test = extract_lines("tests/test_api.py", 32, 53)
+    snip_docker = extract_lines("docker/Dockerfile", 1, 24)
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>SentinelFlow Complete Code Compendium</title>
+<title>SentinelFlow Code &amp; Database Architecture Guide</title>
 <style>
   @page {{
     size: A4;
-    margin: 16mm 14mm 16mm 14mm;
+    margin: 15mm 14mm 15mm 14mm;
     @bottom-right {{
       content: "Page " counter(page) " of " counter(pages);
       font-size: 8.5pt;
@@ -581,7 +620,7 @@ def build_code_file_pdf(browser_exe: str) -> Path:
       font-family: 'Segoe UI', Arial, sans-serif;
     }}
     @bottom-left {{
-      content: "SentinelFlow v1.0.0 — Source Code Compendium";
+      content: "SentinelFlow v1.0.0 — Code & Database Guide";
       font-size: 8.5pt;
       color: #64748b;
       font-family: 'Segoe UI', Arial, sans-serif;
@@ -593,71 +632,105 @@ def build_code_file_pdf(browser_exe: str) -> Path:
   }}
   body {{
     font-family: 'Segoe UI', Arial, sans-serif;
-    color: #0f172a;
-    font-size: 9.5pt;
-    line-height: 1.4;
+    color: #1e293b;
+    font-size: 9.4pt;
+    line-height: 1.44;
     margin: 0;
   }}
   .cover {{
     border-top: 6px solid #0284c7;
-    padding-top: 10mm;
+    padding-top: 8mm;
+    page-break-after: always;
   }}
   .cover h1 {{
     font-size: 24pt;
+    color: #0f172a;
     margin: 8px 0 4px 0;
     border: none;
   }}
   .cover-sub {{
-    font-size: 11.5pt;
+    font-size: 11pt;
     color: #475569;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }}
   h1 {{
-    font-size: 14pt;
+    font-size: 14.5pt;
+    color: #0f172a;
     border-bottom: 2px solid #0284c7;
     padding-bottom: 4px;
-    margin: 14px 0 10px 0;
+    margin: 16px 0 10px 0;
     page-break-after: avoid;
   }}
+  h2 {{
+    font-size: 11.5pt;
+    color: #0369a1;
+    margin: 14px 0 6px 0;
+    page-break-after: avoid;
+  }}
+  .explain-card {{
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #0284c7;
+    border-radius: 5px;
+    padding: 9px 12px;
+    margin: 6px 0 10px 0;
+    page-break-inside: avoid;
+  }}
+  .explain-card p {{ margin: 3px 0; }}
+  .explain-card ul {{ margin: 4px 0 2px 18px; padding: 0; }}
+  .explain-card li {{ margin: 2px 0; }}
   table {{
     width: 100%;
     border-collapse: collapse;
-    font-size: 7.6pt;
-    margin-top: 6px;
+    font-size: 8pt;
+    margin: 8px 0 12px 0;
+    page-break-inside: avoid;
   }}
   th {{
     background: #0f172a;
     color: #f8fafc;
     text-align: left;
-    padding: 4px 6px;
+    padding: 5px 7px;
   }}
   td {{
     border-bottom: 1px solid #cbd5e1;
-    padding: 2.5px 6px;
+    padding: 3.5px 7px;
+    vertical-align: top;
   }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
+  code {{
+    background: #e2e8f0;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.3pt;
+    color: #0f172a;
+  }}
   .page-break {{ page-break-before: always; }}
+  .snippet-block {{
+    margin: 6px 0 14px 0;
+    page-break-inside: avoid;
+  }}
   .file-header {{
     display: flex;
     justify-content: space-between;
     background: #0f172a;
     color: #f8fafc;
-    font-family: Consolas, 'Courier New', monospace;
-    font-size: 8.5pt;
-    font-weight: 700;
-    padding: 5px 10px;
+    font-size: 8.3pt;
+    font-weight: 600;
+    padding: 4px 10px;
     border-radius: 5px 5px 0 0;
-    margin-top: 14px;
-    page-break-after: avoid;
-    break-after: avoid;
+  }}
+  .file-header code {{
+    background: #1e293b;
+    color: #38bdf8;
+    font-size: 8pt;
   }}
   .code-box {{
     border: 1px solid #cbd5e1;
     border-top: none;
     border-radius: 0 0 5px 5px;
-    margin-bottom: 12px;
     background: #f8fafc;
-    overflow-wrap: anywhere;
   }}
   .codehilite {{
     background: #f8fafc !important;
@@ -672,7 +745,7 @@ def build_code_file_pdf(browser_exe: str) -> Path:
   }}
   .codehilite pre {{
     margin: 0;
-    padding: 4px 6px;
+    padding: 6px 8px;
     white-space: pre-wrap;
     word-break: break-word;
     font-family: Consolas, 'Courier New', monospace;
@@ -682,23 +755,170 @@ def build_code_file_pdf(browser_exe: str) -> Path:
 </style>
 </head>
 <body>
-  <div class="cover">
-    <h1>SentinelFlow — Complete Code Compendium</h1>
-    <div class="cover-sub">
-      Version 1.0.0 · {total_files} Source, Script, SQL, Config &amp; Test Files · {total_lines:,} Total Lines<br/>
-      Repository: https://github.com/kazz06n-ai/sentinal-flow.git
-    </div>
-    <table>
-      <thead>
-        <tr><th>File Path</th><th>Lines</th><th>Module Group</th></tr>
-      </thead>
-      <tbody>
-        {''.join(manifest_rows)}
-      </tbody>
-    </table>
+
+<div class="cover">
+  <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:9pt;padding:3px 10px;border-radius:4px;">CODE &amp; DATABASE ARCHITECTURE GUIDE · V1.0.0</span>
+  <h1>SentinelFlow — Codebase &amp; Database Reference</h1>
+  <div class="cover-sub">
+    Detailed architectural walkthrough, database schema &amp; ER diagram, module responsibilities, and annotated core code excerpts.<br/>
+    Repository: <code>https://github.com/kazz06n-ai/sentinal-flow.git</code>
   </div>
 
-  {''.join(body_blocks)}
+  <table>
+    <thead>
+      <tr><th>Layer / Directory</th><th>Key Files</th><th>Role &amp; Responsibility</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Database &amp; SQL</strong></td><td><code>sql/schema.sql</code>, <code>sql/queries/01..08.sql</code></td><td>PostgreSQL/SQLite DDL, <code>attack_groups</code> lookup table, B-tree indexes, and 8 SOC analytical queries.</td></tr>
+      <tr><td><strong>Data Ingestion</strong></td><td><code>src/sentinelflow/data/clean.py</code></td><td>CSV ingestion, header normalization, Inf/NaN removal, deduplication, canonical label mapping, float32 casting.</td></tr>
+      <tr><td><strong>Feature Pipeline</strong></td><td><code>src/sentinelflow/features/pipeline.py</code></td><td>Drops 17 zero-variance columns, isolates metadata, preserves strict feature order, applies <code>log1p</code> to heavy tails.</td></tr>
+      <tr><td><strong>Decision Engine</strong></td><td><code>src/sentinelflow/models/decision.py</code></td><td>Combines LightGBM classifier with IsoForest + LOF + Z-score anomaly ensemble into 3 triage labels.</td></tr>
+      <tr><td><strong>Explainability</strong></td><td><code>src/sentinelflow/explain/reasons.py</code>, <code>threats.py</code></td><td>Converts SHAP attributions &amp; Z-scores into analyst-readable text and MITRE-mapped threat playbooks.</td></tr>
+      <tr><td><strong>REST API</strong></td><td><code>src/sentinelflow/api/main.py</code></td><td>FastAPI service exposing <code>/health</code>, <code>/score</code> (with 422 validation), and capped <code>/alerts</code> feed.</td></tr>
+      <tr><td><strong>SOC Dashboard</strong></td><td><code>dashboard/app.py</code>, <code>.streamlit/config.toml</code></td><td>Dark-theme Streamlit UI with live incremental replay, Altair charts, alert triage, What-If inspector, SQL explorer.</td></tr>
+      <tr><td><strong>ML Scripts</strong></td><td><code>scripts/*.py</code></td><td>Flow generator, SQL runner, EDA plotter, Optuna + MLflow trainer, model bundle serializer, PDF generator.</td></tr>
+      <tr><td><strong>Tests &amp; Docker</strong></td><td><code>tests/test_*.py</code>, <code>docker/*</code></td><td>15 pytest checks (unit, API, smoke) and multi-container Docker Compose stack (Postgres, API, UI).</td></tr>
+    </tbody>
+  </table>
+
+  <div class="explain-card">
+    <p><strong>Design Philosophy ("Single Source of Truth"):</strong></p>
+    <ul>
+      <li>Every preprocessing rule, class encoder, anomaly detector, reference percentile array, and SHAP explainer is serialized together into one atomic artifact (<code>models/sentinelflow_v1.joblib</code>) so training and FastAPI serving can never drift.</li>
+      <li>Full source files live in the repository; this document focuses on <strong>architecture explanations, database design, and core logic excerpts</strong>.</li>
+    </ul>
+  </div>
+</div>
+
+<h1>1. Database Structure Diagram &amp; Schema Design</h1>
+<div class="explain-card">
+  <p><strong>Relational Data Model (PostgreSQL 16 &amp; SQLite Mirror):</strong></p>
+  <p>The storage layer mirrors a real SOC telemetry warehouse. Raw CICFlowMeter CSVs are sanitized first by <code>clean.py</code>, and <code>generate_ddl()</code> dynamically builds <code>sql/schema.sql</code> directly from the cleaned DataFrame dtypes so bulk <code>COPY</code> ingestion never suffers column-order or type mismatches.</p>
+  <ul>
+    <li><strong><code>flows</code> (Fact Table):</strong> Stores <strong>113,950</strong> bidirectional network flow records across 75 columns (integer counts/ports as <code>BIGINT</code>, rate/byte/timing metrics as <code>DOUBLE PRECISION</code>, raw and consolidated labels as <code>TEXT</code>).</li>
+    <li><strong><code>attack_groups</code> (Dimension Lookup Table):</strong> Maps the 8 canonical traffic groups (<code>Benign</code>, <code>DoS</code>, <code>DDoS</code>, <code>PortScan</code>, <code>BruteForce</code>, <code>WebAttack</code>, <code>Botnet</code>, <code>Other</code>) to SOC severity tiers (<code>Low</code>, <code>Medium</code>, <code>High</code>, <code>Critical</code>) and analyst descriptions.</li>
+    <li><strong>Indexes:</strong> Two B-tree indexes (<code>idx_flows_attack_group</code> and <code>idx_flows_destination_port</code>) accelerate GROUP BY aggregations, window-function port rankings, and severity JOIN queries.</li>
+  </ul>
+</div>
+
+{db_erd_svg}
+
+{render_snippet("Window-Function Port Ranking Query (Q4)", "sql/queries/04_top_destination_ports.sql", snip_sql, 1)}
+
+<div class="page-break"></div>
+<h1>2. Data Ingestion &amp; Feature Transformation Pipeline</h1>
+
+<h2>2.1 Data Cleaning &amp; Canonicalization (<code>clean.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Guarantees repeatable, leakage-free data preparation outside Jupyter notebooks.</p>
+  <ul>
+    <li><strong>Header Sanitization:</strong> Raw CICIDS2017 CSV headers contain stray spaces and punctuation (e.g., <code>' Destination Port'</code>, <code>'Flow Bytes/s'</code>); regex normalization converts all headers to clean <code>snake_case</code>.</li>
+    <li><strong>Rate Cleanup &amp; Deduplication:</strong> Zero-duration flows produce <code>+Inf/-Inf</code> in byte/packet rate columns; converting infinities to <code>NaN</code>, dropping incomplete rows, and deduplicating <em>before</em> train/test splitting prevents data leakage.</li>
+    <li><strong>Label Mapping &amp; Memory Downcasting:</strong> Maps 12+ fine-grained labels into 8 canonical classes (handling garbled Latin-1 en-dash characters in <code>Web Attack</code> labels via <code>startswith()</code>), fails fast via <code>AssertionError</code> if an unknown label appears, and casts <code>float64</code> to <code>float32</code>.</li>
+  </ul>
+</div>
+{render_snippet("Core Sanitization Logic", "src/sentinelflow/data/clean.py", snip_clean, 30)}
+
+<h2>2.2 Shared Scikit-Learn Feature Pipeline (<code>pipeline.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Ensures training, validation, test, and real-time FastAPI requests pass through the exact same feature transformations.</p>
+  <ul>
+    <li><strong><code>ColumnFilterAndSanitizer</code>:</strong> Strips identifier/target metadata (<code>flow_id</code>, <code>label</code>, <code>attack_group</code>), automatically detects and drops 17 zero-variance constant columns on the training split only, and locks the remaining 55 columns into <code>feature_order_</code>.</li>
+    <li><strong><code>HeavyTailLogTransformer</code>:</strong> Applies <code>np.log1p(clip(x, 0))</code> across 18 power-law volume, duration, and rate features spanning 8 orders of magnitude, compressing extreme spikes without dropping legitimate high-volume signals.</li>
+    <li><strong>Optional Scaling:</strong> Tree models (LightGBM/XGBoost/RF) consume unscaled log-features directly, while <code>create_feature_pipeline(with_scaling=True)</code> appends a <code>StandardScaler</code> only for linear/SVM baselines.</li>
+  </ul>
+</div>
+{render_snippet("Column Pruning, Ordering & Imputation", "src/sentinelflow/features/pipeline.py", snip_pipeline, 36)}
+
+<div class="page-break"></div>
+<h1>3. Two-Layer Decision Engine &amp; Explainability</h1>
+
+<h2>3.1 Hybrid Supervised + Unsupervised Decision Logic (<code>decision.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Implements the <em>"catch more, explain why"</em> detection flow by routing every incoming flow through two complementary layers:</p>
+  <ul>
+    <li><strong>Layer 1 — Known Attack Classifier:</strong> LightGBM predicts class probabilities. If the top class is not <code>Benign</code> and confidence &ge; <code>0.80</code>, it returns <code>known_attack</code> paired with top-3 SHAP feature attributions.</li>
+    <li><strong>Layer 2 — Zero-Day Anomaly Ensemble:</strong> Independently scores the flow against three benign-only detectors (Isolation Forest, Local Outlier Factor with <code>novelty=True</code>, and Top-5 Z-score mean), normalizes each raw score against benign-validation CDF references (<code>np.searchsorted</code>), and averages them into a bounded <code>[0, 1]</code> anomaly score.</li>
+    <li><strong>Routing:</strong> Flows not confidently matched to a known attack but scoring &ge; <code>threshold</code> (<code>0.9623</code>, calibrated at the 99th percentile of benign validation traffic) are escalated as <code>suspicious_unknown</code> with Z-score deviation reasons.</li>
+  </ul>
+</div>
+{render_snippet("Combined Decision Routing", "src/sentinelflow/models/decision.py", snip_decision, 68)}
+
+<h2>3.2 Human-Readable Explanations &amp; Threat Playbooks (<code>reasons.py</code>, <code>threats.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Eliminates black-box alert fatigue by translating raw math into concise analyst English and actionable playbooks.</p>
+  <ul>
+    <li><strong><code>alert_reason()</code>:</strong> Selects the top <code>k=3</code> features by <code>|SHAP value|</code>, maps technical identifiers via <code>FEATURE_ALIASES</code> (e.g., <code>flow_duration</code> &rarr; <code>connection length (duration)</code>), and states whether each feature raises or lowers risk.</li>
+    <li><strong><code>top_z_reasons()</code> &amp; <code>threats.py</code>:</strong> Formats multi-sigma deviations (<code>+8.4&sigma; from normal</code>) for zero-day alerts and attaches MITRE ATT&amp;CK tactics and remediation checklists via <code>THREAT_PROFILES</code> and <code>build_session_threat_report()</code>.</li>
+  </ul>
+</div>
+{render_snippet("SHAP-to-English Alert Formatter", "src/sentinelflow/explain/reasons.py", snip_reasons, 28)}
+
+<div class="page-break"></div>
+<h1>4. Serving API, SOC Dashboard &amp; ML Pipeline Scripts</h1>
+
+<h2>4.1 FastAPI Inference Service (<code>src/sentinelflow/api/main.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Exposes SentinelFlow as a low-latency (&lt;5 ms) HTTP microservice suitable for container deployment.</p>
+  <ul>
+    <li><strong>Startup Singleton:</strong> Loads <code>models/sentinelflow_v1.joblib</code> once via FastAPI <code>lifespan</code> so per-request scoring incurs zero disk I/O.</li>
+    <li><strong>Strict Contract Validation:</strong> Validates incoming JSON payloads against the exact 55 <code>feature_names</code> expected by the bundle, returning HTTP <code>422</code> listing missing features on malformed input.</li>
+    <li><strong>Alert Buffer:</strong> Appends all non-benign detections to an in-memory ring buffer capped at 1,000 alerts served via <code>GET /alerts</code>.</li>
+  </ul>
+</div>
+{render_snippet("Health Check, Validation & Scoring Endpoints", "src/sentinelflow/api/main.py", snip_api, 81)}
+
+<h2>4.2 Interactive SOC Dashboard (<code>dashboard/app.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Provides a three-tab operational console for SOC analysts without writing code.</p>
+  <ul>
+    <li><strong>Tab 1 (Live Threat Monitor):</strong> Streams held-out replay flows into <code>st.empty()</code> placeholders at 1–25 flows/sec, renders an Altair anomaly timeline + severity bar chart, disables triage buttons during active streaming (preventing duplicate widget keys), and exports CSV/Markdown reports.</li>
+    <li><strong>Tab 2 &amp; Tab 3:</strong> Offers a "What-If" Manual Flow Inspector to test how feature edits shift SHAP explanations, alongside a Threat Playbook &amp; SQL Analytics Explorer backed by <code>data/sentinelflow.db</code>.</li>
+  </ul>
+</div>
+{render_snippet("Dual-Mode Scoring Helper (HTTP API + Fallback)", "dashboard/app.py", snip_dash, 102)}
+
+<h2>4.3 Training, Optuna Tuning &amp; Benign-Only Anomaly Calibration (<code>scripts/train_models.py</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Executes the end-to-end ML workflow under strict anti-leakage rules (<code>docs/eval_protocol.md</code>) and tracks every run in MLflow.</p>
+  <ul>
+    <li><strong>Stratified Split &amp; Baselines:</strong> Persists an 80/20 split (<code>train_idx.npy</code>, <code>test_idx.npy</code>), benchmarks Dummy, balanced Random Forest, and LinearSVC against LightGBM and XGBoost.</li>
+    <li><strong>Optuna Tuning &amp; Single Test Evaluation:</strong> Runs 5-fold stratified CV maximizing <code>f1_macro</code> inside the training set, refits the champion LightGBM, and evaluates on the test set once (0.9428 Macro-F1, 0.21% Benign FPR).</li>
+    <li><strong>Benign-Only Unsupervised Fit:</strong> Filters training rows strictly to <code>Benign</code>, splits 80/20 into detector-train and benign-validation, fits IsoForest + LOF + Z-score, and locks the 99th-percentile threshold (<code>0.9623</code>).</li>
+  </ul>
+</div>
+{render_snippet("Optuna 5-Fold Macro-F1 Objective", "scripts/train_models.py", snip_train, 188)}
+{render_snippet("Benign-Only Anomaly Detectors & Threshold Calibration", "scripts/train_models.py", snip_anom, 290)}
+
+<div class="page-break"></div>
+<h1>5. Automated Verification &amp; Container Deployment</h1>
+
+<h2>5.1 Pytest Suite (<code>tests/</code> — 15/15 Passing)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Guards data hygiene, pipeline invariants, decision logic, REST endpoints, and bundle serialization against regressions.</p>
+  <table>
+    <thead><tr><th>Test File</th><th>Checks Covered</th></tr></thead>
+    <tbody>
+      <tr><td><code>tests/test_clean.py</code> (4)</td><td>Removes <code>Inf/NaN</code>, maps all canonical labels including garbled WebAttack strings, raises <code>AssertionError</code> on unknown labels, validates SQL DDL output.</td></tr>
+      <tr><td><code>tests/test_pipeline.py</code> (3)</td><td>Drops constant &amp; metadata columns, guarantees zero <code>NaN/Inf</code> outputs, preserves strict column ordering regardless of input dict order.</td></tr>
+      <tr><td><code>tests/test_decision.py</code> (2)</td><td>Verifies benign and known-attack routing, confidence bounds, and explanation generation using a deterministic mock bundle.</td></tr>
+      <tr><td><code>tests/test_api.py</code> (4)</td><td>Uses FastAPI <code>TestClient</code> to verify <code>/health</code> (200), valid <code>/score</code> (200), malformed missing-feature input (<code>422</code>), and <code>/alerts</code>.</td></tr>
+      <tr><td><code>tests/test_smoke.py</code> (2)</td><td>Loads the real 21.1 MB <code>sentinelflow_v1.joblib</code> bundle to score a real parquet flow, and verifies Markdown threat report generation.</td></tr>
+    </tbody>
+  </table>
+</div>
+{render_snippet("FastAPI Contract & 422 Validation Tests", "tests/test_api.py", snip_test, 32)}
+
+<h2>5.2 Docker Packaging &amp; Compose Stack (<code>docker/</code>)</h2>
+<div class="explain-card">
+  <p><strong>Purpose:</strong> Enables one-command portable deployment across any machine with Docker installed.</p>
+  <ul>
+    <li><strong><code>docker/Dockerfile</code>:</strong> Uses slim <code>python:3.12-slim</code>, installs <code>libgomp1</code> (required at runtime by LightGBM's OpenMP binaries) and <code>curl</code> for container healthchecks, and starts Uvicorn on port <code>8000</code>.</li>
+    <li><strong><code>docker/docker-compose.yml</code>:</strong> Orchestrates three services—<code>db</code> (PostgreSQL 16 with healthcheck), <code>api</code> (FastAPI mounting <code>models/</code> read-only), and <code>dashboard</code> (Streamlit on port <code>8501</code>).</li>
+  </ul>
+</div>
+{render_snippet("Production FastAPI Container Definition", "docker/Dockerfile", snip_docker, 1)}
+
 </body>
 </html>
 """

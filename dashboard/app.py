@@ -1,10 +1,11 @@
 """SentinelFlow SOC Analyst Dashboard.
 
-Interactive Streamlit application featuring:
+Modern Fintech-Inspired Bento UI with Deep Indigo-Violet Hero, Crisp Light Cards,
+and Glassmorphic AI Threat Brief:
 1. Live Incremental Flow Replay Controller with Start/Stop and variable streaming rate.
 2. Live API Health, Latency Monitoring, and /alerts Synchronization.
-3. Altair Anomaly Score Timeline & Severity-Coded Threat Breakdown.
-4. Filterable Live Alert Feed with Severity Badges, Triage Controls, and Threat Intelligence.
+3. Altair Indigo Vertical Pulse Timeline & Threat Allocation Breakdown.
+4. Filterable Live Alert Feed with Severity Pills, Triage Controls, and Threat Intelligence.
 5. Manual Flow Inspector ("What-If" analysis) & SQL/Chart Threat Intelligence Hub.
 """
 
@@ -28,38 +29,334 @@ from sentinelflow.explain.threats import (
 from sentinelflow.models.decision import decide
 
 st.set_page_config(
-    page_title="SentinelFlow — SOC Threat Analytics",
+    page_title="SentinelFlow — AI Threat Pulse",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Custom SOC Styling & Severity Badges
+# --- GLOBAL FINTECH-INSPIRED INDIGO & BENTO CSS ---
 st.markdown("""
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,500;1,600&display=swap');
+
+    /* App canvas */
+    .stApp {
+        background-color: #f4f5fb;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #0f172a;
+    }
+    .block-container {
+        padding-top: 1.2rem !important;
+        padding-bottom: 2rem !important;
+        max-width: 1380px;
+    }
+
+    /* Sidebar polish */
+    section[data-testid="stSidebar"] {
+        background-color: #ffffff;
+        border-right: 1px solid #e6e8f2;
+    }
+    section[data-testid="stSidebar"] .stButton > button {
+        border-radius: 999px !important;
+        font-weight: 600 !important;
+        border: 1px solid #e2e4f0 !important;
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        transition: all 0.15s ease;
+    }
+    section[data-testid="stSidebar"] .stButton > button:hover {
+        border-color: #4f46e5 !important;
+        color: #4f46e5 !important;
+        background-color: #f5f6ff !important;
+    }
+
+    /* Hero gradient header */
+    .sf-hero {
+        background: radial-gradient(circle at 75% 20%, rgba(124, 131, 255, 0.55) 0%, rgba(79, 70, 229, 0.0) 50%),
+                    linear-gradient(135deg, #090b28 0%, #191c63 45%, #4746e5 85%, #7279ff 100%);
+        border-radius: 26px;
+        padding: 28px 32px;
+        color: #ffffff;
+        margin-bottom: 20px;
+        box-shadow: 0 20px 45px rgba(25, 28, 99, 0.18);
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 24px;
+        align-items: center;
+    }
+    .sf-eyebrow {
+        font-size: 0.82rem;
+        color: rgba(226, 232, 255, 0.78);
+        margin-bottom: 8px;
+        letter-spacing: 0.01em;
+    }
+    .sf-greeting {
+        font-size: 2.35rem;
+        font-weight: 700;
+        line-height: 1.12;
+        color: #ffffff;
+        margin: 0 0 18px 0;
+        letter-spacing: -0.02em;
+    }
+    .sf-greeting em {
+        font-family: 'Playfair Display', Georgia, serif;
+        font-style: italic;
+        font-weight: 500;
+        color: #e0e7ff;
+    }
+    .sf-pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .sf-hero-pill {
+        background: #ffffff;
+        color: #0f172a;
+        padding: 8px 16px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        box-shadow: 0 4px 12px rgba(10, 12, 40, 0.12);
+    }
+    .sf-hero-pill-dark {
+        background: rgba(255, 255, 255, 0.14);
+        color: #eef2ff;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        padding: 8px 16px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 500;
+        backdrop-filter: blur(10px);
+    }
+    .sf-search-bar {
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 999px;
+        padding: 10px 18px;
+        font-size: 0.84rem;
+        color: rgba(241, 245, 255, 0.88);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        max-width: 440px;
+        backdrop-filter: blur(12px);
+    }
+
+    /* Glassmorphic AI Brief Card */
+    .sf-ai-card {
+        background: linear-gradient(155deg, rgba(13, 15, 42, 0.92) 0%, rgba(28, 30, 74, 0.88) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 22px;
+        padding: 20px 22px;
+        box-shadow: 0 18px 40px rgba(8, 10, 32, 0.35);
+        backdrop-filter: blur(18px);
+    }
+    .sf-ai-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        font-size: 0.78rem;
+        color: #cbd5e1;
+    }
+    .sf-ai-status {
+        background: rgba(255, 255, 255, 0.08);
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        color: #c7d2fe;
+    }
+    .sf-ai-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        color: #ffffff;
+        margin-bottom: 12px;
+        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
+    }
+    .sf-ai-title {
+        font-size: 1.32rem;
+        font-weight: 600;
+        color: #ffffff;
+        margin-bottom: 6px;
+    }
+    .sf-ai-title em {
+        font-family: 'Playfair Display', Georgia, serif;
+        font-style: italic;
+        font-weight: 500;
+        color: #c7d2fe;
+    }
+    .sf-ai-desc {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        line-height: 1.45;
+        margin-bottom: 12px;
+    }
+    .sf-ai-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 14px;
+    }
+    .sf-ai-tag {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 0.72rem;
+        color: #e2e8f0;
+    }
+    .sf-ai-cta {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 999px;
+        padding: 9px 14px;
+        text-align: center;
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    /* White Bento Cards */
+    .bento-card {
+        background: #ffffff;
+        border: 1px solid #e6e8f2;
+        border-radius: 22px;
+        padding: 18px 20px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+        margin-bottom: 14px;
+    }
+    .bento-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    .bento-title {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #475569;
+    }
+    .bento-icon-circle {
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        background: #f1f3fa;
+        color: #4f46e5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.88rem;
+        font-weight: 700;
+    }
+    .bento-value {
+        font-size: 1.95rem;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+        margin: 4px 0 8px 0;
+    }
+    .bento-value span.muted {
+        color: #94a3b8;
+        font-weight: 500;
+    }
+    .pill-safe {
+        display: inline-block;
+        background: #e6f9f1;
+        color: #059669;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+    .pill-warn {
+        display: inline-block;
+        background: #fdecec;
+        color: #dc2626;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+    .pill-indigo {
+        display: inline-block;
+        background: #eef2ff;
+        color: #4f46e5;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+
+    /* Severity & Triage Badges */
     .badge {
         display: inline-block;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 0.78rem;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 0.03em;
-        color: #ffffff;
         margin-right: 6px;
     }
-    .badge-critical { background-color: #dc2626; }
-    .badge-high { background-color: #ea580c; }
-    .badge-medium { background-color: #d97706; }
-    .badge-unknown { background-color: #9333ea; }
-    .badge-benign { background-color: #059669; }
-    .badge-triage { background-color: #334155; color: #cbd5e1; }
+    .badge-critical { background-color: #fdecec; color: #dc2626; border: 1px solid #fecaca; }
+    .badge-high { background-color: #fff3e6; color: #ea580c; border: 1px solid #fed7aa; }
+    .badge-medium { background-color: #fef9c3; color: #b45309; border: 1px solid #fde68a; }
+    .badge-unknown { background-color: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+    .badge-benign { background-color: #e6f9f1; color: #059669; border: 1px solid #a7f3d0; }
+    .badge-triage { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
     .threat-box {
-        background-color: #0f172a;
-        border-left: 3px solid #38bdf8;
+        background-color: #f8f9fd;
+        border-left: 3px solid #4f46e5;
         padding: 10px 14px;
-        border-radius: 4px;
-        margin-top: 6px;
-        font-size: 0.9rem;
+        border-radius: 8px;
+        margin-top: 8px;
+        font-size: 0.86rem;
+        color: #334155;
+    }
+
+    /* Tabs styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: #ffffff;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid #e6e8f2;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+        width: fit-content;
+        margin-bottom: 14px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 999px !important;
+        padding: 6px 16px !important;
+        font-weight: 600 !important;
+        color: #475569 !important;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #0f172a !important;
+        color: #ffffff !important;
+    }
+    .stTabs [data-baseweb="tab-highlight"] {
+        display: none;
+    }
+
+    /* Expander cards */
+    div[data-testid="stExpander"] {
+        background: #ffffff;
+        border: 1px solid #e6e8f2 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+
+    @media (max-width: 960px) {
+        .sf-hero { grid-template-columns: 1fr; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -145,17 +442,14 @@ for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
-# --- SIDEBAR ---
+# --- SIDEBAR CONTROLS ---
 st.sidebar.markdown(
     """
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            <path d="M9 12l2 2 4-4"/>
-        </svg>
+    <div style="display:flex;align-items:center;gap:10px;padding:6px 0 8px 0;">
+        <div style="width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;box-shadow:0 4px 12px rgba(79,70,229,0.3);">🛡️</div>
         <div>
-            <div style="font-size:1.3rem;font-weight:700;line-height:1.1;">SentinelFlow</div>
-            <div style="font-size:0.78rem;color:#94a3b8;">SOC Threat Analytics</div>
+            <div style="font-size:1.15rem;font-weight:700;color:#0f172a;line-height:1.1;">SentinelFlow</div>
+            <div style="font-size:0.75rem;color:#64748b;">AI Threat Pulse · v1.0.0</div>
         </div>
     </div>
     """,
@@ -169,9 +463,11 @@ mode = st.sidebar.radio(
 )
 api_url = st.sidebar.text_input("FastAPI Endpoint URL", "http://127.0.0.1:8000")
 
+api_status_label = "In-Memory Engine"
 if mode == "FastAPI Service (HTTP :8000)":
     health_data = check_api_health(api_url)
     if health_data and health_data.get("status") == "ok":
+        api_status_label = f"FastAPI v{health_data.get('model_version', '1.0.0')} Online"
         st.sidebar.success(
             f"API Online · v{health_data.get('model_version', '?')} · "
             f"{health_data.get('features_expected', '?')} features"
@@ -193,6 +489,7 @@ if mode == "FastAPI Service (HTTP :8000)":
             except Exception as exc:
                 st.sidebar.error(f"Sync failed: {exc}")
     else:
+        api_status_label = "Fallback Mode"
         st.sidebar.warning("API Offline — replay will fall back to local bundle.")
 
 st.sidebar.markdown("---")
@@ -217,9 +514,57 @@ if col_b3.button("🗑️ Clear", use_container_width=True):
 
 threshold_val = float(bundle["threshold"]) if bundle else 0.9623
 
-# --- HEADER ---
-st.title("🛡️ SentinelFlow Threat Analytics Center")
-st.caption("Simulated historical flow replay · Multiclass LightGBM + Unsupervised Anomaly Ensemble + SHAP Explanations")
+# --- HERO BANNER (DYNAMIC LIVE PULSE) ---
+hero_placeholder = st.empty()
+
+
+def render_hero():
+    alerts = st.session_state.alerts_history
+    timeline = st.session_state.scores_timeline
+    known_c = sum(1 for a in alerts if a.get("label") == "known_attack")
+    unk_c = sum(1 for a in alerts if a.get("label") == "suspicious_unknown")
+    today_str = datetime.now().strftime("%A, %d %B · here's your network pulse")
+    status_pill = "Streaming Live" if st.session_state.is_replaying else f"Ready · {api_status_label}"
+
+    hero_placeholder.markdown(
+        f"""
+        <div class="sf-hero">
+            <div>
+                <div class="sf-eyebrow">{today_str}</div>
+                <div class="sf-greeting">Threat pulse, <em>SentinelFlow.</em></div>
+                <div class="sf-pill-row">
+                    <span class="sf-hero-pill">+ {len(timeline):,} Flows Analyzed</span>
+                    <span class="sf-hero-pill-dark">↗ Threshold {threshold_val:.3f} (p99)</span>
+                </div>
+                <div class="sf-search-bar">
+                    <span>✦ Explainable ML: LightGBM + IsoForest + LOF + Z-Score</span>
+                    <span style="opacity:0.7;">55 features</span>
+                </div>
+            </div>
+            <div class="sf-ai-card">
+                <div class="sf-ai-top">
+                    <span>✦ AI Threat Brief</span>
+                    <span class="sf-ai-status">● {status_pill}</span>
+                </div>
+                <div class="sf-ai-icon">✦</div>
+                <div class="sf-ai-title">Let AI explain <em>your traffic</em></div>
+                <div class="sf-ai-desc">
+                    SentinelFlow inspects every flow to classify known intrusions, catch unseen zero-day anomalies, and attach SHAP explanations — in milliseconds.
+                </div>
+                <div class="sf-ai-tags">
+                    <span class="sf-ai-tag">{known_c} Known Attacks</span>
+                    <span class="sf-ai-tag">{unk_c} Zero-Day Outliers</span>
+                    <span class="sf-ai-tag">SHAP Reasons</span>
+                </div>
+                <div class="sf-ai-cta">✦ {len(alerts)} Active Alerts · Use Sidebar Controls to Replay</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+render_hero()
 
 if st.session_state.api_error:
     st.warning(st.session_state.api_error)
@@ -232,97 +577,183 @@ tab_monitor, tab_inspector, tab_intel = st.tabs([
 
 
 def render_monitor_dashboard(
-    kpi_box,
-    timeline_box,
-    breakdown_box,
+    bento_top_box,
     feed_box,
+    breakdown_box,
     filter_label: str,
     filter_classes: list,
     min_anom: float,
     interactive_triage: bool = True,
 ):
-    """Render live KPIs, Altair charts, and filtered alert cards into placeholders."""
+    """Render Fintech-style Bento KPIs, Altair Indigo Pulse Chart, and Alert Cards."""
     alerts = st.session_state.alerts_history
     timeline = st.session_state.scores_timeline
     latencies = st.session_state.latencies_ms
 
+    total_n = len(timeline)
+    alerts_n = len(alerts)
     known_n = sum(1 for a in alerts if a.get("label") == "known_attack")
     unknown_n = sum(1 for a in alerts if a.get("label") == "suspicious_unknown")
+    benign_n = max(total_n - alerts_n, 0)
+    safe_pct = (benign_n / total_n * 100.0) if total_n > 0 else 100.0
     avg_lat = (sum(latencies[-50:]) / len(latencies[-50:])) if latencies else 0.0
+    latest_anom = timeline[-1]["anomaly_score"] if timeline else 0.0
 
-    with kpi_box.container():
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Flows Monitored", f"{len(timeline):,}")
-        m2.metric("Total Alerts", f"{len(alerts):,}")
-        m3.metric("Known Attacks", f"{known_n:,}")
-        m4.metric("Zero-Day Anomalies", f"{unknown_n:,}")
-        m5.metric("Avg Scoring Latency", f"{avg_lat:.1f} ms")
+    # SVG Donut ring for Safe Traffic Rate (matches Growth Rate card in reference image)
+    ring_dash = round(safe_pct * 1.63, 1)  # circumference ~163.4 for r=26
 
-    with timeline_box.container():
-        st.subheader("📈 Real-Time Anomaly Score Timeline")
-        if timeline:
-            t_df = pd.DataFrame(timeline[-80:])
-            if "flow_seq" not in t_df.columns:
-                t_df["flow_seq"] = range(1, len(t_df) + 1)
-            if "decision_type" not in t_df.columns:
-                t_df["decision_type"] = t_df.get("is_alert", pd.Series(False, index=t_df.index)).map(
-                    lambda x: "known_attack" if x else "benign"
+    # --- ROW 1: ASYMMETRIC BENTO GRID (PULSE CHART LEFT + 2x2 KPI CARDS RIGHT) ---
+    with bento_top_box.container():
+        c_chart, c_kpis = st.columns([1.25, 1.0], gap="medium")
+
+        with c_chart:
+            anom_int = f"{latest_anom:.2f}"
+            st.markdown(
+                f"""
+                <div class="bento-card" style="margin-bottom:8px;">
+                    <div class="bento-head">
+                        <span class="bento-title">Anomaly score overview</span>
+                        <span style="font-size:0.76rem;color:#64748b;">
+                            <span style="color:#cbd5e1;">●</span> Normal &nbsp;
+                            <span style="color:#4f46e5;">●</span> Flagged &nbsp;
+                            <span style="color:#f59e0b;">┈</span> p99 ({threshold_val:.3f})
+                        </span>
+                    </div>
+                    <div class="bento-value">{total_n:,}<span class="muted"> flows</span>
+                        <span class="pill-indigo" style="vertical-align:middle;margin-left:8px;">Latest {anom_int}</span>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if timeline:
+                t_df = pd.DataFrame(timeline[-60:])
+                if "flow_seq" not in t_df.columns:
+                    t_df["flow_seq"] = range(1, len(t_df) + 1)
+                if "decision_type" not in t_df.columns:
+                    t_df["decision_type"] = t_df.get("is_alert", pd.Series(False, index=t_df.index)).map(
+                        lambda x: "known_attack" if x else "benign"
+                    )
+                if "predicted_label" not in t_df.columns:
+                    t_df["predicted_label"] = t_df["decision_type"]
+
+                bars = (
+                    alt.Chart(t_df)
+                    .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, size=7)
+                    .encode(
+                        x=alt.X("flow_seq:O", title="Flow Sequence", axis=alt.Axis(labels=False, ticks=False)),
+                        y=alt.Y("anomaly_score:Q", title=None, scale=alt.Scale(domain=[0, 1.05])),
+                        color=alt.Color(
+                            "decision_type:N",
+                            scale=alt.Scale(
+                                domain=["benign", "known_attack", "suspicious_unknown"],
+                                range=["#d5d9ea", "#4f46e5", "#9333ea"],
+                            ),
+                            legend=None,
+                        ),
+                        tooltip=["flow_seq", "timestamp", "predicted_label", "anomaly_score"],
+                    )
                 )
-            if "predicted_label" not in t_df.columns:
-                t_df["predicted_label"] = t_df["decision_type"]
-            base = alt.Chart(t_df).encode(
-                x=alt.X("flow_seq:Q", title="Flow Sequence #"),
-            )
-            line = base.mark_line(color="#38bdf8", strokeWidth=2).encode(
-                y=alt.Y("anomaly_score:Q", title="Ensemble Anomaly Score", scale=alt.Scale(domain=[0, 1.05])),
-                tooltip=["flow_seq", "timestamp", "anomaly_score", "predicted_label"],
-            )
-            points = base.mark_circle(size=55).encode(
-                y="anomaly_score:Q",
-                color=alt.Color(
-                    "decision_type:N",
-                    scale=alt.Scale(
-                        domain=["benign", "known_attack", "suspicious_unknown"],
-                        range=["#10b981", "#ef4444", "#a855f7"],
-                    ),
-                    legend=alt.Legend(title="Decision"),
-                ),
-                tooltip=["flow_seq", "timestamp", "predicted_label", "anomaly_score"],
-            )
-            rule = alt.Chart(pd.DataFrame({"y": [threshold_val]})).mark_rule(
-                color="#f59e0b", strokeDash=[5, 4], strokeWidth=2
-            ).encode(y="y:Q")
-            st.altair_chart((line + points + rule).properties(height=280), use_container_width=True)
-        else:
-            st.info("Click **▶️ Start** in the sidebar to stream simulated network flows.")
+                rule = alt.Chart(pd.DataFrame({"y": [threshold_val]})).mark_rule(
+                    color="#f59e0b", strokeDash=[5, 4], strokeWidth=1.8
+                ).encode(y="y:Q")
+                st.altair_chart(
+                    (bars + rule)
+                    .properties(height=230)
+                    .configure_view(strokeWidth=0)
+                    .configure_axis(gridColor="#f1f3fa", labelColor="#64748b"),
+                    use_container_width=True,
+                )
+            else:
+                st.info("Click **▶️ Start** in the sidebar to stream simulated network flows.")
 
-    with breakdown_box.container():
-        st.subheader("📊 Detected Threats Breakdown")
-        if alerts:
-            rows = []
-            for a in alerts:
-                cls_name = a.get("class") or "Zero-Day"
-                prof = get_threat_profile(a)
-                rows.append({"Threat": cls_name, "Severity": prof["severity"]})
-            bdf = pd.DataFrame(rows).groupby(["Threat", "Severity"], as_index=False).size()
-            bar = alt.Chart(bdf).mark_bar().encode(
-                x=alt.X("Threat:N", sort="-y", title="Threat Category"),
-                y=alt.Y("size:Q", title="Alert Count"),
-                color=alt.Color(
-                    "Severity:N",
-                    scale=alt.Scale(
-                        domain=["Critical", "High", "Medium", "Unknown / High"],
-                        range=["#dc2626", "#ea580c", "#d97706", "#9333ea"],
-                    ),
-                ),
-                tooltip=["Threat", "Severity", "size"],
-            ).properties(height=230)
-            st.altair_chart(bar, use_container_width=True)
-        else:
-            st.caption("No alerts logged yet.")
+        with c_kpis:
+            k1, k2 = st.columns(2, gap="small")
+            k3, k4 = st.columns(2, gap="small")
 
+            k1.markdown(
+                f"""
+                <div class="bento-card">
+                    <div class="bento-head">
+                        <span class="bento-title">Known attacks</span>
+                        <span class="bento-icon-circle">⚡</span>
+                    </div>
+                    <div class="bento-value">{known_n:,}<span class="muted"> alerts</span></div>
+                    <span class="{'pill-warn' if known_n > 0 else 'pill-safe'}">
+                        {'↗ Active Signatures' if known_n > 0 else '✓ 0 Detected'}
+                    </span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            k2.markdown(
+                f"""
+                <div class="bento-card">
+                    <div class="bento-head">
+                        <span class="bento-title">Zero-day outliers</span>
+                        <span class="bento-icon-circle">◎</span>
+                    </div>
+                    <div class="bento-value">{unknown_n:,}<span class="muted"> novel</span></div>
+                    <span class="{'pill-indigo' if unknown_n > 0 else 'pill-safe'}">
+                        {'✦ Unsupervised Flag' if unknown_n > 0 else '✓ Nominal Baseline'}
+                    </span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            k3.markdown(
+                f"""
+                <div class="bento-card">
+                    <div class="bento-head">
+                        <span class="bento-title">Scoring latency</span>
+                        <span class="bento-icon-circle">⏱</span>
+                    </div>
+                    <div class="bento-value">{avg_lat:.1f}<span class="muted"> ms</span></div>
+                    <span class="pill-safe">↗ Target &lt; 100 ms</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            k4.markdown(
+                f"""
+                <div class="bento-card">
+                    <div class="bento-head">
+                        <span class="bento-title">Safe traffic rate</span>
+                        <span class="bento-icon-circle">🛡️</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <div class="bento-value" style="margin-bottom:4px;">{safe_pct:.0f}<span class="muted">%</span></div>
+                            <span class="pill-safe">{benign_n:,} benign</span>
+                        </div>
+                        <svg width="64" height="64" viewBox="0 0 64 64">
+                            <circle cx="32" cy="32" r="26" fill="none" stroke="#e6e8f2" stroke-width="7"/>
+                            <circle cx="32" cy="32" r="26" fill="none" stroke="#4f46e5" stroke-width="7"
+                                stroke-dasharray="{ring_dash} 164" stroke-linecap="round"
+                                transform="rotate(-90 32 32)"/>
+                        </svg>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    # --- ROW 2 LEFT: RECENT ALERTS FEED ---
     with feed_box.container():
-        st.subheader("🚨 Live Security Alert Feed & Explanations")
+        st.markdown(
+            f"""
+            <div class="bento-card" style="padding:14px 18px;margin-bottom:10px;">
+                <div class="bento-head" style="margin-bottom:0;">
+                    <span class="bento-title" style="font-size:1.02rem;color:#0f172a;">Recent security alerts</span>
+                    <span class="pill-indigo">{alerts_n} total flagged</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         filtered = [
             (idx, a)
             for idx, a in enumerate(alerts)
@@ -331,53 +762,95 @@ def render_monitor_dashboard(
             and a.get("anomaly_score", 0.0) >= min_anom
         ]
         if not filtered:
-            st.info("No alerts match the current filters.")
-            return
+            st.info("No alerts match the current filters. Start a replay to inspect live traffic.")
+        else:
+            for idx, alert in reversed(filtered[-10:]):
+                prof = get_threat_profile(alert)
+                sev = prof["severity"]
+                badge_cls = SEVERITY_BADGE_CLASS.get(sev, "badge-unknown")
+                title_cls = alert.get("class") or "Zero-Day Anomaly"
+                triage_state = alert.get("triaged", "Pending")
 
-        for idx, alert in reversed(filtered[-12:]):
-            prof = get_threat_profile(alert)
-            sev = prof["severity"]
-            badge_cls = SEVERITY_BADGE_CLASS.get(sev, "badge-unknown")
-            title_cls = alert.get("class") or "Zero-Day Anomaly"
-            triage_state = alert.get("triaged", "Pending")
+                with st.expander(
+                    f"[{alert['timestamp']}] {title_cls} · {sev} · Anomaly {alert['anomaly_score']:.3f} ({triage_state})",
+                    expanded=(idx == filtered[-1][0]),
+                ):
+                    st.markdown(
+                        f'<span class="badge {badge_cls}">{sev.upper()}</span>'
+                        f'<span class="badge badge-triage">{alert["label"]}</span>'
+                        f'<span class="badge badge-triage">{triage_state}</span>',
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        f"**Confidence:** `{alert['confidence']*100:.1f}%` &nbsp;|&nbsp; "
+                        f"**Anomaly Score:** `{alert['anomaly_score']:.3f}` &nbsp;|&nbsp; "
+                        f"**MITRE:** `{prof['mitre_tactic']}`"
+                    )
+                    st.markdown(f"**SHAP / Z-Score Reason:** `{alert['reason']}`")
+                    st.markdown(
+                        f'<div class="threat-box"><b>Threat Context:</b> {prof["summary"]}<br/>'
+                        f'<b>Next Action:</b> {prof["mitigation"][0]}</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if "true_label" in alert:
+                        st.caption(f"Ground Truth (Replay Corpus): `{alert['true_label']}`")
 
-            with st.expander(
-                f"[{alert['timestamp']}] {title_cls} · {sev} · Anomaly {alert['anomaly_score']:.3f} ({triage_state})",
-                expanded=(idx == filtered[-1][0]),
-            ):
-                st.markdown(
-                    f'<span class="badge {badge_cls}">{sev.upper()}</span>'
-                    f'<span class="badge badge-triage">{alert["label"]}</span>'
-                    f'<span class="badge badge-triage">{triage_state}</span>',
-                    unsafe_allow_html=True,
-                )
-                st.markdown(
-                    f"**Confidence:** `{alert['confidence']*100:.1f}%` &nbsp;|&nbsp; "
-                    f"**Anomaly Score:** `{alert['anomaly_score']:.3f}` &nbsp;|&nbsp; "
-                    f"**MITRE:** `{prof['mitre_tactic']}`"
-                )
-                st.markdown(f"**SHAP / Z-Score Reason:** `{alert['reason']}`")
-                st.markdown(
-                    f'<div class="threat-box"><b>Threat Context:</b> {prof["summary"]}<br/>'
-                    f'<b>Next Action:</b> {prof["mitigation"][0]}</div>',
-                    unsafe_allow_html=True,
-                )
-                if "true_label" in alert:
-                    st.caption(f"Ground Truth (Replay Corpus): `{alert['true_label']}`")
+                    if interactive_triage:
+                        tc1, tc2 = st.columns(2)
+                        if tc1.button("✅ Acknowledge", key=f"ack_{idx}", use_container_width=True):
+                            st.session_state.alerts_history[idx]["triaged"] = "Acknowledged"
+                            st.rerun()
+                        if tc2.button("🚫 False Positive", key=f"fp_{idx}", use_container_width=True):
+                            st.session_state.alerts_history[idx]["triaged"] = "False Positive"
+                            st.rerun()
 
-                if interactive_triage:
-                    tc1, tc2 = st.columns(2)
-                    if tc1.button("✅ Acknowledge", key=f"ack_{idx}", use_container_width=True):
-                        st.session_state.alerts_history[idx]["triaged"] = "Acknowledged"
-                        st.rerun()
-                    if tc2.button("🚫 False Positive", key=f"fp_{idx}", use_container_width=True):
-                        st.session_state.alerts_history[idx]["triaged"] = "False Positive"
-                        st.rerun()
+    # --- ROW 2 RIGHT: THREAT ALLOCATION BREAKDOWN ---
+    with breakdown_box.container():
+        st.markdown(
+            f"""
+            <div class="bento-card" style="padding:14px 18px;margin-bottom:10px;">
+                <div class="bento-head" style="margin-bottom:0;">
+                    <span class="bento-title" style="font-size:1.02rem;color:#0f172a;">Threat allocation</span>
+                    <span class="pill-safe">8 Taxonomies</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if alerts:
+            rows = []
+            for a in alerts:
+                cls_name = a.get("class") or "Zero-Day"
+                prof = get_threat_profile(a)
+                rows.append({"Threat": cls_name, "Severity": prof["severity"]})
+            bdf = pd.DataFrame(rows).groupby(["Threat", "Severity"], as_index=False).size()
+            bar = (
+                alt.Chart(bdf)
+                .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+                .encode(
+                    x=alt.X("Threat:N", sort="-y", title=None),
+                    y=alt.Y("size:Q", title="Alerts"),
+                    color=alt.Color(
+                        "Severity:N",
+                        scale=alt.Scale(
+                            domain=["Critical", "High", "Medium", "Unknown / High"],
+                            range=["#4f46e5", "#7c3aed", "#0ea5e9", "#ec4899"],
+                        ),
+                    ),
+                    tooltip=["Threat", "Severity", "size"],
+                )
+                .properties(height=250)
+                .configure_view(strokeWidth=0)
+                .configure_axis(gridColor="#f1f3fa", labelColor="#475569")
+            )
+            st.altair_chart(bar, use_container_width=True)
+        else:
+            st.caption("Threat distribution will appear once alerts are triggered.")
 
 
 # --- TAB 1: LIVE THREAT MONITOR ---
 with tab_monitor:
-    kpi_placeholder = st.empty()
+    bento_top_placeholder = st.empty()
 
     # Filter & Export Bar
     with st.expander("🔎 Alert Filters & Session Threat Report Export", expanded=False):
@@ -410,19 +883,16 @@ with tab_monitor:
                 use_container_width=True,
             )
 
-    col_left, col_right = st.columns([3, 2])
-    with col_left:
-        timeline_placeholder = st.empty()
-        breakdown_placeholder = st.empty()
-    with col_right:
+    col_feed, col_alloc = st.columns([1.35, 1.0], gap="medium")
+    with col_feed:
         feed_placeholder = st.empty()
+    with col_alloc:
+        breakdown_placeholder = st.empty()
 
-    # Initial render
     render_monitor_dashboard(
-        kpi_placeholder,
-        timeline_placeholder,
-        breakdown_placeholder,
+        bento_top_placeholder,
         feed_placeholder,
+        breakdown_placeholder,
         f_label,
         f_classes,
         f_min_anom,
@@ -464,11 +934,11 @@ with tab_monitor:
                     if scored_result["label"] != "benign":
                         st.session_state.alerts_history.append(scored_result)
 
+                render_hero()
                 render_monitor_dashboard(
-                    kpi_placeholder,
-                    timeline_placeholder,
-                    breakdown_placeholder,
+                    bento_top_placeholder,
                     feed_placeholder,
+                    breakdown_placeholder,
                     f_label,
                     f_classes,
                     f_min_anom,
@@ -484,8 +954,17 @@ with tab_monitor:
 
 # --- TAB 2: MANUAL FLOW INSPECTOR ---
 with tab_inspector:
-    st.subheader("🔍 What-If Single-Flow Inspector")
-    st.markdown("Pick a seed flow from the held-out corpus and tweak key network metadata features to observe how SentinelFlow classifies and explains the flow.")
+    st.markdown(
+        """
+        <div class="bento-card">
+            <div class="bento-title" style="font-size:1.05rem;color:#0f172a;">🔍 What-If Single-Flow Inspector</div>
+            <p style="color:#475569;font-size:0.88rem;margin:4px 0 0 0;">
+                Pick a seed flow from the held-out corpus and tweak key network metadata features to observe how SentinelFlow classifies and explains the flow.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if replay_df is None or bundle is None:
         st.warning("Model bundle or replay sample not found.")
@@ -539,9 +1018,9 @@ with tab_intel:
     st.subheader("📉 Evaluation & Explainability Charts")
     chart_files = [
         ("Class Distribution (Log Scale)", "docs/charts/01_class_distribution_log.png"),
-        ("Top-20 Feature Correlation Heatmap", "docs/charts/02_correlation_heatmap.png"),
+        ("Model Comparison (Macro-F1)", "docs/charts/05_model_comparison.png"),
         ("Normalized Confusion Matrix (Test Set)", "docs/charts/03_confusion_matrix.png"),
-        ("SHAP Global Feature Attribution", "docs/charts/04_shap_summary.png"),
+        ("Zero-Day Detection Recall", "docs/charts/07_zeroday_recall.png"),
     ]
     c1, c2 = st.columns(2)
     for idx, (title, cpath) in enumerate(chart_files):

@@ -1,7 +1,7 @@
-data/
-.venv/
-mlruns/
-mlflow.db
+/data/
+/.venv/
+/mlruns/
+/mlflow.db
 models/*.joblib
 __pycache__/
 *.pyc

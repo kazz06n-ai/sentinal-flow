@@ -1218,14 +1218,611 @@ def build_code_file_pdf(browser_exe: str) -> Path:
     return pdf_path
 
 
+def build_architecture_pdf(browser_exe: str) -> Path:
+    """Build SentinelFlow_Architecture.pdf — visual system & ML architecture blueprint."""
+    print("Building SentinelFlow_Architecture.pdf ...")
+
+    svg_system_overview = """
+    <svg viewBox="0 0 880 305" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="a-blue" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#0284c7"/>
+        </marker>
+        <marker id="a-indigo" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#4f46e5"/>
+        </marker>
+      </defs>
+
+      <!-- Top Row: Offline Ingestion -> Storage -> Feature Pipeline -> Bundle -->
+      <rect x="10" y="14" width="165" height="76" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="92" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">1. Ingestion &amp; Cleaning</text>
+      <text x="92" y="54" text-anchor="middle" font-size="9" fill="#334155">CICIDS2017 CSVs (8 files)</text>
+      <text x="92" y="68" text-anchor="middle" font-size="9" fill="#334155">Dedupe · Inf/NaN · float32</text>
+      <text x="92" y="82" text-anchor="middle" font-size="8.2" fill="#0369a1">clean.py</text>
+
+      <line x1="175" y1="52" x2="212" y2="52" stroke="#0284c7" stroke-width="1.8" marker-end="url(#a-blue)"/>
+
+      <rect x="214" y="14" width="175" height="76" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="301" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">2. Relational Analytics</text>
+      <text x="301" y="54" text-anchor="middle" font-size="9" fill="#334155">PostgreSQL 16 + SQLite</text>
+      <text x="301" y="68" text-anchor="middle" font-size="9" fill="#334155">8 SOC Queries · EDA</text>
+      <text x="301" y="82" text-anchor="middle" font-size="8.2" fill="#0369a1">schema.sql · queries/*.sql</text>
+
+      <line x1="389" y1="52" x2="426" y2="52" stroke="#0284c7" stroke-width="1.8" marker-end="url(#a-blue)"/>
+
+      <rect x="428" y="14" width="185" height="76" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
+      <text x="520" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#1e1b4b">3. Shared Feature Pipe</text>
+      <text x="520" y="54" text-anchor="middle" font-size="9" fill="#312e81">Prune 17 Constant Cols</text>
+      <text x="520" y="68" text-anchor="middle" font-size="9" fill="#312e81">Log1p on 18 Heavy Tails</text>
+      <text x="520" y="82" text-anchor="middle" font-size="8.2" fill="#4338ca">pipeline.py (55 active feats)</text>
+
+      <line x1="613" y1="52" x2="650" y2="52" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#a-indigo)"/>
+
+      <rect x="652" y="14" width="218" height="76" rx="8" fill="#0f172a" stroke="#4f46e5" stroke-width="2"/>
+      <text x="761" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">4. Atomic Model Bundle</text>
+      <text x="761" y="54" text-anchor="middle" font-size="9" fill="#c7d2fe">sentinelflow_v1.joblib</text>
+      <text x="761" y="68" text-anchor="middle" font-size="9" fill="#c7d2fe">Tracked in data/mlflow.db</text>
+      <text x="761" y="82" text-anchor="middle" font-size="8.2" fill="#38bdf8">build_bundle.py (21.1 MB)</text>
+
+      <!-- Connectors down to 3 engines -->
+      <line x1="520" y1="90" x2="520" y2="112" stroke="#4f46e5" stroke-width="1.8"/>
+      <line x1="145" y1="112" x2="738" y2="112" stroke="#4f46e5" stroke-width="1.8"/>
+      <line x1="145" y1="112" x2="145" y2="132" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#a-indigo)"/>
+      <line x1="440" y1="112" x2="440" y2="132" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#a-indigo)"/>
+      <line x1="738" y1="112" x2="738" y2="132" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#a-indigo)"/>
+
+      <!-- Middle Row: 3 Detection & Explainability Pillars -->
+      <rect x="18" y="135" width="254" height="78" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+      <text x="145" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#7f1d1d">Supervised Multiclass Classifier</text>
+      <text x="145" y="173" text-anchor="middle" font-size="9" fill="#991b1b">Optuna-Tuned LightGBM (8 groups)</text>
+      <text x="145" y="188" text-anchor="middle" font-size="9" fill="#991b1b">Macro-F1: 0.9428 · Benign FPR: 0.21%</text>
+      <text x="145" y="203" text-anchor="middle" font-size="8.2" fill="#b91c1c">Confidence Gate &ge; 0.80</text>
+
+      <rect x="302" y="135" width="276" height="78" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="440" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#581c87">Unsupervised Anomaly Ensemble</text>
+      <text x="440" y="173" text-anchor="middle" font-size="9" fill="#6b21a8">IsoForest + LOF (novelty) + Top-5 Z-Score</text>
+      <text x="440" y="188" text-anchor="middle" font-size="9" fill="#6b21a8">Trained Strictly on Benign Baseline</text>
+      <text x="440" y="203" text-anchor="middle" font-size="8.2" fill="#7e22ce">p99 Threshold: 0.9623 (0.85% FPR)</text>
+
+      <rect x="608" y="135" width="260" height="78" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="738" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#064e3b">Explainability &amp; Playbooks</text>
+      <text x="738" y="173" text-anchor="middle" font-size="9" fill="#065f46">SHAP TreeExplainer + Z-Deviations</text>
+      <text x="738" y="188" text-anchor="middle" font-size="9" fill="#065f46">MITRE ATT&amp;CK Mapping &amp; Playbooks</text>
+      <text x="738" y="203" text-anchor="middle" font-size="8.2" fill="#047857">reasons.py · threats.py</text>
+
+      <!-- Converge to Serving -->
+      <line x1="145" y1="213" x2="145" y2="235" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="440" y1="213" x2="440" y2="235" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="738" y1="213" x2="738" y2="235" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="145" y1="235" x2="738" y2="235" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="440" y1="235" x2="440" y2="248" stroke="#0284c7" stroke-width="1.8" marker-end="url(#a-blue)"/>
+
+      <!-- Bottom Row: Serving & UI -->
+      <rect x="75" y="250" width="730" height="46" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="440" y="270" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f8fafc">5. Serving &amp; SOC Operations Layer</text>
+      <text x="440" y="286" text-anchor="middle" font-size="9.5" fill="#bae6fd">FastAPI REST Service (:8000 · /health, /score, /alerts)  ·  Streamlit SOC Dashboard (:8501)  ·  Docker Compose</text>
+    </svg>
+    """
+
+    svg_training_arch = """
+    <svg viewBox="0 0 880 285" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="t-arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#334155"/>
+        </marker>
+      </defs>
+
+      <!-- Cleaned Flows -->
+      <rect x="10" y="95" width="155" height="84" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>
+      <text x="87" y="118" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Cleaned Parquet</text>
+      <text x="87" y="135" text-anchor="middle" font-size="9" fill="#334155">113,950 Deduplicated</text>
+      <text x="87" y="150" text-anchor="middle" font-size="9" fill="#334155">Stratified 80/20 Split</text>
+      <text x="87" y="166" text-anchor="middle" font-size="8.2" fill="#0284c7">random_state = 42</text>
+
+      <!-- Split Up (Train) & Down (Test) -->
+      <line x1="165" y1="120" x2="215" y2="62" stroke="#334155" stroke-width="1.8" marker-end="url(#t-arr)"/>
+      <line x1="165" y1="158" x2="215" y2="232" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#t-arr)"/>
+
+      <!-- Train Partition -->
+      <rect x="218" y="16" width="190" height="84" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="313" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">80% Training Partition</text>
+      <text x="313" y="55" text-anchor="middle" font-size="9" fill="#1e293b">91,160 flows (all 8 classes)</text>
+      <text x="313" y="70" text-anchor="middle" font-size="9" fill="#1e293b">Fit Feature Pipeline Here Only</text>
+      <text x="313" y="86" text-anchor="middle" font-size="8.2" fill="#0284c7">55 features locked in order</text>
+
+      <!-- Branch A: Supervised Optuna -->
+      <line x1="408" y1="42" x2="462" y2="42" stroke="#334155" stroke-width="1.8" marker-end="url(#t-arr)"/>
+      <rect x="465" y="10" width="215" height="66" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+      <text x="572" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#991b1b">Branch A: Supervised Training</text>
+      <text x="572" y="46" text-anchor="middle" font-size="8.7" fill="#7f1d1d">Baselines + 5-Fold Optuna CV (35k sub)</text>
+      <text x="572" y="61" text-anchor="middle" font-size="8.7" fill="#7f1d1d">Refit Tuned LightGBM on 91,160 rows</text>
+
+      <!-- Branch B: Benign-only Detectors -->
+      <line x1="408" y1="78" x2="462" y2="128" stroke="#9333ea" stroke-width="1.8" marker-end="url(#t-arr)"/>
+      <rect x="465" y="92" width="215" height="78" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="572" y="112" text-anchor="middle" font-size="10" font-weight="700" fill="#581c87">Branch B: Benign-Only Detectors</text>
+      <text x="572" y="128" text-anchor="middle" font-size="8.6" fill="#6b21a8">Filter Benign (73,600) &rarr; 80/20 Split</text>
+      <text x="572" y="143" text-anchor="middle" font-size="8.6" fill="#6b21a8">Fit IsoForest + LOF (30k) + Z-Score</text>
+      <text x="572" y="158" text-anchor="middle" font-size="8.4" fill="#7e22ce">Val p99 &rarr; threshold = 0.9623</text>
+
+      <!-- Never-Touched Test Partition -->
+      <rect x="218" y="196" width="462" height="74" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+      <text x="449" y="218" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">20% Held-Out Test Set (22,790 flows) — Evaluated Strictly Once</text>
+      <text x="449" y="236" text-anchor="middle" font-size="9" fill="#78350f">• Supervised Check: Macro-F1 = 0.9428 | Accuracy = 98.02% | Benign FPR = 0.21%</text>
+      <text x="449" y="253" text-anchor="middle" font-size="9" fill="#78350f">• Zero-Day Check: Per-group recall + Leave-One-Attack-Out (Botnet withheld)</text>
+
+      <!-- Bundle Output -->
+      <line x1="680" y1="43" x2="725" y2="112" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#t-arr)"/>
+      <line x1="680" y1="131" x2="725" y2="131" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#t-arr)"/>
+      <rect x="728" y="74" width="142" height="114" rx="8" fill="#0f172a" stroke="#4f46e5" stroke-width="2"/>
+      <text x="799" y="99" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">Unified Bundle</text>
+      <text x="799" y="117" text-anchor="middle" font-size="8.5" fill="#c7d2fe">pipeline + classifier</text>
+      <text x="799" y="132" text-anchor="middle" font-size="8.5" fill="#c7d2fe">3 detectors + refs</text>
+      <text x="799" y="147" text-anchor="middle" font-size="8.5" fill="#c7d2fe">threshold + SHAP</text>
+      <text x="799" y="168" text-anchor="middle" font-size="8.2" font-weight="700" fill="#38bdf8">sentinelflow_v1.joblib</text>
+    </svg>
+    """
+
+    svg_inference_seq = """
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="i-arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#0f172a"/>
+        </marker>
+      </defs>
+
+      <!-- Step 1: HTTP POST /score -->
+      <rect x="8" y="85" width="135" height="72" rx="8" fill="#0f172a"/>
+      <text x="75" y="112" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">POST /score</text>
+      <text x="75" y="129" text-anchor="middle" font-size="8.6" fill="#cbd5e1">JSON Flow Dict</text>
+      <text x="75" y="144" text-anchor="middle" font-size="8.2" fill="#38bdf8">Pydantic Validation</text>
+      <line x1="143" y1="121" x2="176" y2="121" stroke="#0f172a" stroke-width="1.8" marker-end="url(#i-arr)"/>
+
+      <!-- Step 2: Contract & Pipeline -->
+      <rect x="178" y="85" width="150" height="72" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="253" y="108" text-anchor="middle" font-size="10" font-weight="700" fill="#0369a1">Schema &amp; Transform</text>
+      <text x="253" y="125" text-anchor="middle" font-size="8.5" fill="#1e293b">Missing feat &rarr; HTTP 422</text>
+      <text x="253" y="140" text-anchor="middle" font-size="8.5" fill="#1e293b">Order 55 cols + log1p</text>
+      <line x1="328" y1="121" x2="361" y2="121" stroke="#0f172a" stroke-width="1.8" marker-end="url(#i-arr)"/>
+
+      <!-- Step 3: Parallel Scoring -->
+      <rect x="363" y="34" width="195" height="74" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+      <text x="460" y="56" text-anchor="middle" font-size="9.8" font-weight="700" fill="#991b1b">LightGBM predict_proba()</text>
+      <text x="460" y="73" text-anchor="middle" font-size="8.5" fill="#7f1d1d">Class k = argmax(proba)</text>
+      <text x="460" y="88" text-anchor="middle" font-size="8.5" fill="#7f1d1d">Check class != Benign &amp; p &ge; 0.80</text>
+
+      <rect x="363" y="132" width="195" height="84" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.6"/>
+      <text x="460" y="153" text-anchor="middle" font-size="9.8" font-weight="700" fill="#581c87">Anomaly CDF Scoring</text>
+      <text x="460" y="170" text-anchor="middle" font-size="8.5" fill="#6b21a8">raw = (-iso, -lof, top5_z)</text>
+      <text x="460" y="185" text-anchor="middle" font-size="8.5" fill="#6b21a8">pct = searchsorted(refs, raw)/N</text>
+      <text x="460" y="200" text-anchor="middle" font-size="8.5" fill="#6b21a8">score = mean(pct) &ge; 0.9623?</text>
+
+      <!-- Outputs -->
+      <line x1="558" y1="71" x2="596" y2="42" stroke="#dc2626" stroke-width="1.6" marker-end="url(#i-arr)"/>
+      <rect x="598" y="12" width="272" height="58" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+      <text x="612" y="32" font-size="9.8" font-weight="700" fill="#991b1b">1. known_attack + SHAP Reason</text>
+      <text x="612" y="48" font-size="8.3" fill="#7f1d1d">TreeExplainer top-3 contributors &rarr; ALERTS</text>
+      <text x="612" y="61" font-size="8.1" fill="#b91c1c">e.g. outbound packet count=6.11 raises score</text>
+
+      <line x1="558" y1="158" x2="596" y2="122" stroke="#9333ea" stroke-width="1.6" marker-end="url(#i-arr)"/>
+      <rect x="598" y="88" width="272" height="58" rx="7" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="612" y="108" font-size="9.8" font-weight="700" fill="#581c87">2. suspicious_unknown + Z-Score</text>
+      <text x="612" y="124" font-size="8.3" fill="#6b21a8">Top-3 multi-sigma deviations &rarr; ALERTS</text>
+      <text x="612" y="137" font-size="8.1" fill="#7e22ce">e.g. connection length (+8.4&sigma; from normal)</text>
+
+      <line x1="558" y1="190" x2="596" y2="195" stroke="#059669" stroke-width="1.6" marker-end="url(#i-arr)"/>
+      <rect x="598" y="166" width="272" height="56" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="612" y="187" font-size="9.8" font-weight="700" fill="#065f46">3. benign (Normal Baseline)</text>
+      <text x="612" y="204" font-size="8.3" fill="#064e3b">Returned with anomaly_score &amp; confidence</text>
+      <text x="612" y="216" font-size="8.1" fill="#047857">Not written to ALERTS ring buffer (cap 1,000)</text>
+    </svg>
+    """
+
+    svg_db_schema = """
+    <svg viewBox="0 0 880 265" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="db-arr" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+          <path d="M0,0 L9,3.5 L0,7 Z" fill="#0284c7"/>
+        </marker>
+      </defs>
+
+      <!-- flows table -->
+      <rect x="10" y="12" width="380" height="240" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <rect x="10" y="12" width="380" height="30" rx="7" fill="#0f172a"/>
+      <rect x="10" y="34" width="380" height="8" fill="#0f172a"/>
+      <text x="22" y="32" font-size="11" font-weight="700" fill="#f8fafc">TABLE: flows (113,950 rows · 75 columns)</text>
+      <text x="22" y="60" font-size="9.2" font-weight="700" fill="#0369a1">PK* flow_id</text>
+      <text x="210" y="60" font-size="8.8" fill="#475569">BIGINT</text>
+      <text x="22" y="76" font-size="9.2" font-weight="700" fill="#b45309">IDX destination_port</text>
+      <text x="210" y="76" font-size="8.8" fill="#475569">BIGINT (idx_flows_destination_port)</text>
+      <text x="22" y="92" font-size="9.2" font-weight="700" fill="#7c3aed">FK  attack_group</text>
+      <text x="210" y="92" font-size="8.8" fill="#475569">TEXT (idx_flows_attack_group)</text>
+      <text x="22" y="108" font-size="9.2" fill="#1e293b">    label</text>
+      <text x="210" y="108" font-size="8.8" fill="#475569">TEXT (raw CICIDS2017 label)</text>
+      <line x1="20" y1="118" x2="380" y2="118" stroke="#cbd5e1"/>
+      <text x="22" y="135" font-size="8.6" font-weight="700" fill="#334155">71 Numeric Telemetry Columns:</text>
+      <text x="22" y="152" font-size="8.4" fill="#334155">• Duration &amp; Rates: flow_duration, flow_bytes_s, flow_packets_s</text>
+      <text x="22" y="168" font-size="8.4" fill="#334155">• Packet/Byte Counts: total_fwd_packets, total_backward_packets, ...</text>
+      <text x="22" y="184" font-size="8.4" fill="#334155">• Length Stats: fwd/bwd_packet_length_{max,min,mean,std}</text>
+      <text x="22" y="200" font-size="8.4" fill="#334155">• Inter-Arrival Times: flow_iat_*, fwd_iat_*, bwd_iat_*</text>
+      <text x="22" y="216" font-size="8.4" fill="#334155">• TCP Flags &amp; Window: syn/fin/rst/psh/ack_flag_count, init_win_*</text>
+      <text x="22" y="232" font-size="8.4" fill="#334155">• Subflow &amp; Timing: subflow_*, active_*, idle_*</text>
+
+      <!-- N:1 join -->
+      <line x1="390" y1="90" x2="508" y2="90" stroke="#0284c7" stroke-width="2.2" marker-end="url(#db-arr)"/>
+      <text x="402" y="83" font-size="9.5" font-weight="700" fill="#0f172a">N</text>
+      <text x="492" y="83" font-size="9.5" font-weight="700" fill="#0f172a">1</text>
+      <rect x="404" y="98" width="96" height="24" rx="4" fill="#e0f2fe" stroke="#0284c7"/>
+      <text x="452" y="113" text-anchor="middle" font-size="7.8" font-weight="700" fill="#0369a1">JOIN attack_group</text>
+
+      <!-- attack_groups -->
+      <rect x="512" y="12" width="358" height="142" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <rect x="512" y="12" width="358" height="30" rx="7" fill="#0369a1"/>
+      <rect x="512" y="34" width="358" height="8" fill="#0369a1"/>
+      <text x="524" y="32" font-size="11" font-weight="700" fill="#f8fafc">TABLE: attack_groups (8 canonical rows)</text>
+      <text x="524" y="59" font-size="9.2" font-weight="700" fill="#0369a1">PK  attack_group</text>
+      <text x="650" y="59" font-size="8.8" fill="#475569">TEXT PRIMARY KEY</text>
+      <text x="524" y="75" font-size="9.2" fill="#1e293b">    severity</text>
+      <text x="650" y="75" font-size="8.8" fill="#475569">TEXT (Low / Medium / High / Critical)</text>
+      <text x="524" y="91" font-size="9.2" fill="#1e293b">    description</text>
+      <text x="650" y="91" font-size="8.8" fill="#475569">TEXT NOT NULL</text>
+      <line x1="520" y1="101" x2="860" y2="101" stroke="#cbd5e1"/>
+      <text x="524" y="118" font-size="8.3" fill="#334155">Critical: DDoS, Botnet, Other  |  High: DoS, BruteForce, WebAttack</text>
+      <text x="524" y="134" font-size="8.3" fill="#334155">Medium: PortScan  |  Low: Benign</text>
+
+      <!-- Persistence & Experiment Stores -->
+      <rect x="512" y="168" width="358" height="84" rx="7" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+      <text x="524" y="188" font-size="9.8" font-weight="700" fill="#0f172a">Local Columnar &amp; Tracking Persistence</text>
+      <text x="524" y="205" font-size="8.4" fill="#334155">• data/processed/flows.parquet &amp; replay_sample.parquet</text>
+      <text x="524" y="221" font-size="8.4" fill="#334155">• data/sentinelflow.db (SQLite mirror for offline SQL Explorer)</text>
+      <text x="524" y="237" font-size="8.4" fill="#334155">• data/mlflow.db (Experiments) · data/optuna_study.db (CV Trials)</text>
+    </svg>
+    """
+
+    svg_docker_deploy = """
+    <svg viewBox="0 0 880 215" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="k-arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#4f46e5"/>
+        </marker>
+      </defs>
+
+      <!-- Analyst Browser -->
+      <rect x="10" y="65" width="145" height="84" rx="8" fill="#0f172a"/>
+      <text x="82" y="95" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">SOC Analyst</text>
+      <text x="82" y="113" text-anchor="middle" font-size="8.8" fill="#cbd5e1">Web Browser</text>
+      <text x="82" y="129" text-anchor="middle" font-size="8.5" fill="#38bdf8">localhost:8501</text>
+
+      <line x1="155" y1="107" x2="198" y2="107" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#k-arr)"/>
+
+      <!-- Compose Boundary -->
+      <rect x="200" y="10" width="670" height="195" rx="12" fill="#f8fafc" stroke="#4f46e5" stroke-width="1.8" stroke-dasharray="6,4"/>
+      <text x="218" y="30" font-size="10" font-weight="700" fill="#4f46e5">DOCKER COMPOSE STACK (docker/docker-compose.yml)</text>
+
+      <!-- Container 1: Dashboard -->
+      <rect x="218" y="48" width="195" height="136" rx="8" fill="#ffffff" stroke="#4f46e5" stroke-width="1.8"/>
+      <text x="315" y="70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e1b4b">sf-dashboard (:8501)</text>
+      <text x="315" y="88" text-anchor="middle" font-size="8.5" fill="#334155">Streamlit Bento UI (3 tabs)</text>
+      <text x="315" y="104" text-anchor="middle" font-size="8.5" fill="#334155">• Replay Stream Controller</text>
+      <text x="315" y="120" text-anchor="middle" font-size="8.5" fill="#334155">• What-If Flow Inspector</text>
+      <text x="315" y="136" text-anchor="middle" font-size="8.5" fill="#334155">• Threat Playbooks &amp; SQL</text>
+      <text x="315" y="160" text-anchor="middle" font-size="8" font-weight="600" fill="#4f46e5">Dual Mode: HTTP or Local</text>
+
+      <line x1="413" y1="115" x2="452" y2="115" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#k-arr)"/>
+
+      <!-- Container 2: FastAPI -->
+      <rect x="454" y="48" width="205" height="136" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="556" y="70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">sf-api (:8000)</text>
+      <text x="556" y="88" text-anchor="middle" font-size="8.5" fill="#334155">python:3.12-slim + libgomp1</text>
+      <text x="556" y="104" text-anchor="middle" font-size="8.5" fill="#334155">Uvicorn FastAPI Worker</text>
+      <text x="556" y="120" text-anchor="middle" font-size="8.5" fill="#334155">GET /health · /alerts</text>
+      <text x="556" y="136" text-anchor="middle" font-size="8.5" fill="#334155">POST /score (&lt; 5 ms)</text>
+      <text x="556" y="160" text-anchor="middle" font-size="8" font-weight="600" fill="#0284c7">Mounts ../models:ro</text>
+
+      <line x1="659" y1="115" x2="695" y2="115" stroke="#0284c7" stroke-width="1.8" marker-end="url(#k-arr)"/>
+
+      <!-- Container 3: PostgreSQL -->
+      <rect x="697" y="48" width="155" height="136" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+      <text x="774" y="70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">sf-postgres (:5432)</text>
+      <text x="774" y="88" text-anchor="middle" font-size="8.5" fill="#334155">postgres:16</text>
+      <text x="774" y="105" text-anchor="middle" font-size="8.5" fill="#334155">DB: sentinelflow</text>
+      <text x="774" y="121" text-anchor="middle" font-size="8.5" fill="#334155">pg_isready healthcheck</text>
+      <text x="774" y="160" text-anchor="middle" font-size="8" font-weight="600" fill="#059669">Volume: pgdata</text>
+    </svg>
+    """
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SentinelFlow Architecture Blueprint</title>
+<style>
+  @page {{
+    size: A4;
+    margin: 15mm 14mm 15mm 14mm;
+    @bottom-right {{
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 8.5pt;
+      color: #64748b;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }}
+    @bottom-left {{
+      content: "SentinelFlow v1.0.0 — System & ML Architecture Blueprint";
+      font-size: 8.5pt;
+      color: #64748b;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }}
+  }}
+  @page :first {{
+    @bottom-left {{ content: none; }}
+    @bottom-right {{ content: none; }}
+  }}
+  body {{
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.46;
+    font-size: 9.5pt;
+    margin: 0;
+  }}
+  .cover {{
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 235mm;
+    max-height: 252mm;
+    padding: 6mm 4mm;
+    border-top: 6px solid #4f46e5;
+  }}
+  .cover-tag {{
+    display: inline-block;
+    background: #eef2ff;
+    color: #4338ca;
+    font-weight: 700;
+    font-size: 9pt;
+    padding: 4px 12px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }}
+  .cover h1 {{
+    font-size: 27pt;
+    color: #0f172a;
+    margin: 14px 0 8px 0;
+    line-height: 1.15;
+    border: none;
+  }}
+  .cover-sub {{
+    font-size: 12pt;
+    color: #475569;
+    margin-bottom: 20px;
+  }}
+  .kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 16px 0;
+  }}
+  .kpi {{
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #4f46e5;
+    border-radius: 6px;
+    padding: 10px 12px;
+  }}
+  .kpi-val {{ font-size: 15.5pt; font-weight: 700; color: #0f172a; }}
+  .kpi-lbl {{ font-size: 8.3pt; color: #64748b; margin-top: 2px; }}
+  .toc {{
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+  }}
+  .toc ol {{ margin: 6px 0 0 18px; padding: 0; }}
+  .toc li {{ margin: 4px 0; }}
+  .meta-box {{
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 9pt;
+  }}
+  .meta-box p {{ margin: 3px 0; }}
+  h1, h2 {{ color: #0f172a; page-break-after: avoid; break-after: avoid; }}
+  h1 {{
+    font-size: 15pt;
+    border-bottom: 2px solid #4f46e5;
+    padding-bottom: 4px;
+    margin: 14px 0 10px 0;
+  }}
+  h2 {{ font-size: 11.5pt; color: #4338ca; margin: 12px 0 6px 0; }}
+  .callout {{
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-left: 4px solid #0284c7;
+    border-radius: 5px;
+    padding: 8px 12px;
+    margin: 8px 0 10px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }}
+  table {{
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 12px 0;
+    font-size: 8.4pt;
+    page-break-inside: avoid;
+  }}
+  th {{
+    background-color: #0f172a;
+    color: #f8fafc;
+    text-align: left;
+    padding: 5.5px 7px;
+    font-weight: 600;
+  }}
+  td {{ border-bottom: 1px solid #cbd5e1; padding: 4.5px 7px; vertical-align: top; }}
+  tr:nth-child(even) td {{ background-color: #f8fafc; }}
+  code {{
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.3pt;
+    color: #0f172a;
+  }}
+  .page-break {{ page-break-before: always; }}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <span class="cover-tag">System &amp; ML Architecture Blueprint · v1.0.0</span>
+    <h1>SentinelFlow Architecture</h1>
+    <div class="cover-sub">
+      End-to-End Platform Design, Data Pipeline, Hybrid Intrusion &amp; Zero-Day Engine, Database Topology, and Container Deployment
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-val">5 Stages</div><div class="kpi-lbl">End-to-End Data Flow</div></div>
+      <div class="kpi"><div class="kpi-val">55 Feats</div><div class="kpi-lbl">Sanitized ML Feature Space</div></div>
+      <div class="kpi"><div class="kpi-val">2 Layers</div><div class="kpi-lbl">LightGBM + Anomaly Ensemble</div></div>
+      <div class="kpi"><div class="kpi-val">&lt; 5 ms</div><div class="kpi-lbl">Single-Flow Serving Latency</div></div>
+    </div>
+
+    <div class="toc">
+      <strong>Architecture Blueprint Contents</strong>
+      <ol>
+        <li>High-Level System Architecture &amp; Data Flow Contracts</li>
+        <li>Offline ML Training, Anti-Leakage &amp; Unsupervised Calibration</li>
+        <li>Real-Time Inference, Decision Routing &amp; Explainability Flow</li>
+        <li>Relational Database, Storage &amp; Experiment Tracking Topology</li>
+        <li>Container Deployment Architecture &amp; Technology Stack</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="meta-box">
+    <p><strong>Repository:</strong> https://github.com/kazz06n-ai/sentinal-flow.git</p>
+    <p><strong>Runtime Artifact:</strong> <code>models/sentinelflow_v1.joblib</code> (21.1 MB atomic bundle)</p>
+    <p><strong>Services:</strong> FastAPI (<code>:8000</code>) · Streamlit SOC Dashboard (<code>:8501</code>) · PostgreSQL 16 (<code>:5432</code>)</p>
+    <p><strong>Document Date:</strong> 2026-11-29</p>
+  </div>
+</div>
+
+<h1>1. High-Level System Architecture &amp; Data Flow</h1>
+<p>
+  SentinelFlow separates <strong>offline training &amp; analytics</strong> from <strong>low-latency online scoring</strong> through one atomic artifact contract (<code>models/sentinelflow_v1.joblib</code>). Every stage consumes immutable outputs produced by the previous stage so training and serving never drift.
+</p>
+{svg_system_overview}
+<table>
+  <thead>
+    <tr><th>Stage</th><th>Input</th><th>Core Processing</th><th>Output Artifact</th><th>Module</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>1. Ingestion</strong></td><td>Raw daily CSVs</td><td>Header normalization, <code>Inf/NaN</code> drop, dedupe, 8-class mapping</td><td><code>flows.parquet</code> / <code>flows.csv</code></td><td><code>src/sentinelflow/data/clean.py</code></td></tr>
+    <tr><td><strong>2. Analytics</strong></td><td>Cleaned flows</td><td>Generated DDL load, 8 SOC SQL queries, EDA drop analysis</td><td><code>sentinelflow.db</code>, charts, reports</td><td><code>sql/queries/*.sql</code></td></tr>
+    <tr><td><strong>3. Features</strong></td><td>DataFrame (75 cols)</td><td>Drop 17 constants + 3 metadata, lock 55-col order, <code>log1p</code></td><td>Fitted scikit-learn <code>Pipeline</code></td><td><code>src/sentinelflow/features/pipeline.py</code></td></tr>
+    <tr><td><strong>4. Modeling</strong></td><td>80% Train split</td><td>Optuna LightGBM + Benign-only IsoForest/LOF/Z + SHAP</td><td><code>sentinelflow_v1.joblib</code></td><td><code>scripts/train_models.py</code></td></tr>
+    <tr><td><strong>5. Serving</strong></td><td>JSON Flow payload</td><td>FastAPI validation (422), two-layer <code>decide()</code>, Streamlit UI</td><td>Alerts + Plain-English Reasons</td><td><code>api/main.py</code>, <code>dashboard/app.py</code></td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+<h1>2. Offline Training &amp; Anti-Leakage Architecture</h1>
+<p>
+  To guarantee honest generalization metrics on imbalanced traffic (80.74% Benign), SentinelFlow enforces strict isolation boundaries between training, hyperparameter tuning, anomaly threshold calibration, and final evaluation.
+</p>
+{svg_training_arch}
+<div class="callout">
+  <strong>Zero-Leakage Guarantees Built into the Architecture:</strong>
+  <ul>
+    <li><strong>Deduplicate Before Splitting:</strong> Exact duplicate flows are removed in <code>clean.py</code> before creating <code>train_idx.npy</code> and <code>test_idx.npy</code>.</li>
+    <li><strong>Train-Only Pipeline Fitting:</strong> Zero-variance column pruning and <code>HeavyTailLogTransformer</code> fit exclusively on the 80% training split.</li>
+    <li><strong>Benign-Only Unsupervised Fit:</strong> Isolation Forest, LOF (30k subsample with <code>novelty=True</code>), and Z-Score statistics see zero attack rows; the 99th-percentile threshold (<code>0.9623</code>) is calibrated strictly on held-out Benign validation flows.</li>
+  </ul>
+</div>
+
+<div class="page-break"></div>
+<h1>3. Real-Time Inference &amp; Two-Layer Decision Engine</h1>
+<p>
+  During live scoring, every incoming flow travels through both detection layers simultaneously inside <code>decide()</code>, producing a deterministic decision label, confidence, bounded <code>[0, 1]</code> anomaly score, and an analyst-readable explanation in under 5 ms.
+</p>
+{svg_inference_seq}
+<table>
+  <thead>
+    <tr><th>Output Label</th><th>Trigger Rule</th><th>Explanation Engine</th><th>Stored in Alerts?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>known_attack</code></td><td><code>predicted_class != 'Benign'</code> AND <code>confidence &ge; 0.80</code></td><td><strong>SHAP TreeExplainer</strong> top-3 feature contributions mapped to human aliases</td><td>Yes (capped 1,000 buffer)</td></tr>
+    <tr><td><code>suspicious_unknown</code></td><td>Not confident known attack, AND <code>anomaly_score &ge; 0.9623</code></td><td><strong>Top-3 Z-Score</strong> multi-sigma deviations (<code>+N&sigma; from normal</code>)</td><td>Yes (flagged for zero-day review)</td></tr>
+    <tr><td><code>benign</code></td><td>Below attack confidence gate AND below anomaly threshold</td><td>Empty reason string (normal baseline traffic)</td><td>No (counted in safe rate)</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+<h1>4. Database, Storage &amp; Experiment Tracking Topology</h1>
+<p>
+  SentinelFlow models network telemetry as a relational star-style schema linking a high-volume flow fact table to a threat taxonomy dimension table, mirrored into SQLite for zero-dependency local analytics alongside MLflow and Optuna SQLite stores.
+</p>
+{svg_db_schema}
+<table>
+  <thead>
+    <tr><th>Query File</th><th>SQL Technique Used</th><th>SOC Question Answered</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>01_attack_share.sql</code></td><td><code>SUM(COUNT(*)) OVER ()</code></td><td>Percentage share of total network traffic per attack family</td></tr>
+    <tr><td><code>02_duration_packets_bytes.sql</code></td><td>Multi-metric <code>GROUP BY</code> aggregation</td><td>Average connection duration, packet counts, and byte footprints</td></tr>
+    <tr><td><code>03_protocol_breakdown.sql</code></td><td><code>PARTITION BY attack_group</code> share</td><td>Dominant target ports and shares within each threat category</td></tr>
+    <tr><td><code>04_top_destination_ports.sql</code></td><td><code>ROW_NUMBER() OVER (...)</code></td><td>Top 3 most targeted destination ports per attack group</td></tr>
+    <tr><td><code>05_p99_duration.sql</code></td><td><code>PERCENTILE_CONT(0.99)</code> CTE</td><td>Extreme long-lived flows (Slowloris DoS / C2 beacons) above p99</td></tr>
+    <tr><td><code>06_join_severity.sql</code></td><td><code>INNER JOIN attack_groups</code> + <code>CASE</code></td><td>High/Critical alerts enriched with severity descriptions</td></tr>
+    <tr><td><code>07_packet_size_vs_overall.sql</code></td><td>Nested <code>AVG(AVG()) OVER ()</code></td><td>Per-group average packet size deviation from network baseline</td></tr>
+    <tr><td><code>08_rolling_flows_per_minute.sql</code></td><td><code>ROWS BETWEEN 4 PRECEDING AND CURRENT ROW</code></td><td>5-window rolling moving average of flow ingestion velocity</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+<h1>5. Deployment Architecture &amp; Technology Stack</h1>
+<p>
+  The complete serving platform runs reproducibly via Docker Compose or locally via Uvicorn and Streamlit. The dashboard supports both direct in-memory bundle scoring and HTTP microservice calls with automatic fallback.
+</p>
+{svg_docker_deploy}
+<table>
+  <thead>
+    <tr><th>Architecture Layer</th><th>Selected Technology</th><th>Architectural Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Data &amp; Serialization</strong></td><td>Pandas, PyArrow (Parquet), <code>float32</code></td><td>Fast columnar reads and 50% lower RAM footprint vs <code>float64</code> CSVs</td></tr>
+    <tr><td><strong>SQL Analytics</strong></td><td>PostgreSQL 16 + SQLite mirror</td><td>Production window functions/JOINs with zero-setup offline reproduction</td></tr>
+    <tr><td><strong>Feature Engineering</strong></td><td>Custom scikit-learn <code>Pipeline</code></td><td>Zero-skew column order enforcement and <code>log1p</code> variance stabilization</td></tr>
+    <tr><td><strong>Supervised ML</strong></td><td>LightGBM + Optuna (5-fold CV)</td><td>Highest Macro-F1 (0.9428) with &lt;5 ms CPU inference</td></tr>
+    <tr><td><strong>Zero-Day Layer</strong></td><td>Isolation Forest + LOF + Z-Score</td><td>Covers global outliers, local subspace density drops, and extreme spikes</td></tr>
+    <tr><td><strong>Explainability</strong></td><td>SHAP <code>TreeExplainer</code> + Z-deviations</td><td>Per-alert plain-English reasoning attached to every security flag</td></tr>
+    <tr><td><strong>Serving &amp; Tracking</strong></td><td>FastAPI, Streamlit, Docker, MLflow</td><td>Validated REST contract (422), live SOC UI, reproducible containers</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>
+"""
+    html_path = BUILD_DIR / "architecture.html"
+    pdf_path = ROOT / "SentinelFlow_Architecture.pdf"
+    html_path.write_text(html_doc, encoding="utf-8")
+    render_html_to_pdf(html_path, pdf_path, browser_exe)
+    return pdf_path
+
+
 def main():
     browser_exe = find_browser_exe()
     print(f"Using headless browser: {browser_exe}")
 
     report_pdf = build_project_report_pdf(browser_exe)
     code_pdf = build_code_file_pdf(browser_exe)
+    arch_pdf = build_architecture_pdf(browser_exe)
 
-    for p in (report_pdf, code_pdf):
+    for p in (report_pdf, code_pdf, arch_pdf):
         reader = PdfReader(str(p))
         size_kb = p.stat().st_size / 1024.0
         print(f"Verified {p.name}: {len(reader.pages)} pages, {size_kb:.1f} KB")

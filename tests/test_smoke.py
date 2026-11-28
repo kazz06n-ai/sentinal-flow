@@ -3,7 +3,39 @@
 from pathlib import Path
 import joblib
 import pandas as pd
+from sentinelflow.explain.threats import build_session_threat_report, get_threat_profile
 from sentinelflow.models.decision import decide
+
+
+def test_threat_report_generation():
+    sample_alerts = [
+        {
+            'label': 'known_attack',
+            'class': 'PortScan',
+            'confidence': 0.99,
+            'anomaly_score': 1.0,
+            'reason': 'syn_flag_count=1 raises score',
+            'triaged': 'Acknowledged',
+        },
+        {
+            'label': 'suspicious_unknown',
+            'class': None,
+            'confidence': 0.55,
+            'anomaly_score': 0.98,
+            'reason': 'flow_duration=5e7 (+8.0σ from normal)',
+            'triaged': 'Pending',
+        },
+    ]
+    prof_scan = get_threat_profile(sample_alerts[0])
+    prof_zd = get_threat_profile(sample_alerts[1])
+    assert prof_scan['severity'] == 'Medium'
+    assert 'Zero-Day' in prof_zd['title']
+
+    report = build_session_threat_report(sample_alerts, total_flows=50, threshold=0.9623)
+    assert '# SentinelFlow Session Threat Report' in report
+    assert 'PortScan' in report
+    assert 'Zero-Day' in report
+    assert 'Recommended SOC Actions' in report
 
 
 def test_bundle_smoke():

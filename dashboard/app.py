@@ -80,10 +80,11 @@ st.markdown("""
         color: #ffffff;
         margin-bottom: 20px;
         box-shadow: 0 20px 45px rgba(25, 28, 99, 0.18);
-        display: grid;
-        grid-template-columns: 1.35fr 1fr;
-        gap: 24px;
-        align-items: center;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 20px;
     }
     .sf-eyebrow {
         font-size: 0.82rem;
@@ -142,85 +143,6 @@ st.markdown("""
         align-items: center;
         max-width: 440px;
         backdrop-filter: blur(12px);
-    }
-
-    /* Glassmorphic AI Brief Card */
-    .sf-ai-card {
-        background: linear-gradient(155deg, rgba(13, 15, 42, 0.92) 0%, rgba(28, 30, 74, 0.88) 100%);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 22px;
-        padding: 20px 22px;
-        box-shadow: 0 18px 40px rgba(8, 10, 32, 0.35);
-        backdrop-filter: blur(18px);
-    }
-    .sf-ai-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 14px;
-        font-size: 0.78rem;
-        color: #cbd5e1;
-    }
-    .sf-ai-status {
-        background: rgba(255, 255, 255, 0.08);
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 0.72rem;
-        color: #c7d2fe;
-    }
-    .sf-ai-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.15rem;
-        color: #ffffff;
-        margin-bottom: 12px;
-        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
-    }
-    .sf-ai-title {
-        font-size: 1.32rem;
-        font-weight: 600;
-        color: #ffffff;
-        margin-bottom: 6px;
-    }
-    .sf-ai-title em {
-        font-family: 'Playfair Display', Georgia, serif;
-        font-style: italic;
-        font-weight: 500;
-        color: #c7d2fe;
-    }
-    .sf-ai-desc {
-        font-size: 0.8rem;
-        color: #94a3b8;
-        line-height: 1.45;
-        margin-bottom: 12px;
-    }
-    .sf-ai-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 14px;
-    }
-    .sf-ai-tag {
-        background: rgba(255, 255, 255, 0.07);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 0.72rem;
-        color: #e2e8f0;
-    }
-    .sf-ai-cta {
-        background: #ffffff;
-        color: #0f172a;
-        border-radius: 999px;
-        padding: 9px 14px;
-        text-align: center;
-        font-size: 0.82rem;
-        font-weight: 600;
     }
 
     /* White Bento Cards */
@@ -521,8 +443,6 @@ hero_placeholder = st.empty()
 def render_hero():
     alerts = st.session_state.alerts_history
     timeline = st.session_state.scores_timeline
-    known_c = sum(1 for a in alerts if a.get("label") == "known_attack")
-    unk_c = sum(1 for a in alerts if a.get("label") == "suspicious_unknown")
     today_str = datetime.now().strftime("%A, %d %B · here's your network pulse")
     status_pill = "Streaming Live" if st.session_state.is_replaying else f"Ready · {api_status_label}"
 
@@ -535,28 +455,13 @@ def render_hero():
                 <div class="sf-pill-row">
                     <span class="sf-hero-pill">+ {len(timeline):,} Flows Analyzed</span>
                     <span class="sf-hero-pill-dark">↗ Threshold {threshold_val:.3f} (p99)</span>
+                    <span class="sf-hero-pill-dark">● {status_pill}</span>
+                    <span class="sf-hero-pill-dark">✦ {len(alerts)} Active Alerts</span>
                 </div>
                 <div class="sf-search-bar">
                     <span>✦ Explainable ML: LightGBM + IsoForest + LOF + Z-Score</span>
                     <span style="opacity:0.7;">55 features</span>
                 </div>
-            </div>
-            <div class="sf-ai-card">
-                <div class="sf-ai-top">
-                    <span>✦ AI Threat Brief</span>
-                    <span class="sf-ai-status">● {status_pill}</span>
-                </div>
-                <div class="sf-ai-icon">✦</div>
-                <div class="sf-ai-title">Let AI explain <em>your traffic</em></div>
-                <div class="sf-ai-desc">
-                    SentinelFlow inspects every flow to classify known intrusions, catch unseen zero-day anomalies, and attach SHAP explanations — in milliseconds.
-                </div>
-                <div class="sf-ai-tags">
-                    <span class="sf-ai-tag">{known_c} Known Attacks</span>
-                    <span class="sf-ai-tag">{unk_c} Zero-Day Outliers</span>
-                    <span class="sf-ai-tag">SHAP Reasons</span>
-                </div>
-                <div class="sf-ai-cta">✦ {len(alerts)} Active Alerts · Use Sidebar Controls to Replay</div>
             </div>
         </div>
         """,

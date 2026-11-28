@@ -261,6 +261,14 @@ def render_monitor_dashboard(
         st.subheader("📈 Real-Time Anomaly Score Timeline")
         if timeline:
             t_df = pd.DataFrame(timeline[-80:])
+            if "flow_seq" not in t_df.columns:
+                t_df["flow_seq"] = range(1, len(t_df) + 1)
+            if "decision_type" not in t_df.columns:
+                t_df["decision_type"] = t_df.get("is_alert", pd.Series(False, index=t_df.index)).map(
+                    lambda x: "known_attack" if x else "benign"
+                )
+            if "predicted_label" not in t_df.columns:
+                t_df["predicted_label"] = t_df["decision_type"]
             base = alt.Chart(t_df).encode(
                 x=alt.X("flow_seq:Q", title="Flow Sequence #"),
             )

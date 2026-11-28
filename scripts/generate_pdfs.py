@@ -19,6 +19,8 @@ from pygments.lexers import get_lexer_for_filename, TextLexer
 from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 BUILD_DIR = ROOT / "data" / "pdf_build"
 BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -86,82 +88,269 @@ def render_html_to_pdf(html_path: Path, pdf_path: Path, browser_exe: str) -> Non
 
 
 def build_project_report_pdf(browser_exe: str) -> Path:
-    print("Building SentinelFlow_Project_Report.pdf ...")
+    print("Building visual, easy-to-read SentinelFlow_Project_Report.pdf ...")
 
     chart_dist = img_to_data_uri(ROOT / "docs/charts/01_class_distribution_log.png")
     chart_corr = img_to_data_uri(ROOT / "docs/charts/02_correlation_heatmap.png")
     chart_cm = img_to_data_uri(ROOT / "docs/charts/03_confusion_matrix.png")
     chart_shap = img_to_data_uri(ROOT / "docs/charts/04_shap_summary.png")
+    chart_models = img_to_data_uri(ROOT / "docs/charts/05_model_comparison.png")
+    chart_per_class = img_to_data_uri(ROOT / "docs/charts/06_per_class_metrics.png")
+    chart_zeroday = img_to_data_uri(ROOT / "docs/charts/07_zeroday_recall.png")
+    chart_top_feat = img_to_data_uri(ROOT / "docs/charts/08_top_features.png")
 
-    # Convert detailed markdown docs into styled HTML sections
-    threat_html = md_to_clean_html(ROOT / "docs/threat_report.md")
-    decisions_html = md_to_clean_html(ROOT / "docs/decisions.md")
-    eval_html = md_to_clean_html(ROOT / "docs/eval_protocol.md")
-    results_html = md_to_clean_html(ROOT / "docs/results.md")
-    zeroday_html = md_to_clean_html(ROOT / "docs/zero_day_report.md")
-    analysis_html = md_to_clean_html(ROOT / "docs/analysis_report.md")
+    svg_compare = """
+    <svg viewBox="0 0 880 175" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <!-- Card 1: Legacy Signature Firewall -->
+      <rect x="8" y="8" width="272" height="158" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+      <text x="24" y="34" font-size="11.5" font-weight="700" fill="#991b1b">Legacy Signature Firewalls</text>
+      <text x="24" y="56" font-size="9.5" fill="#7f1d1d">✓ Fast on known attack rules</text>
+      <text x="24" y="76" font-size="9.5" fill="#7f1d1d">✗ Blind to zero-day attacks</text>
+      <text x="24" y="96" font-size="9.5" fill="#7f1d1d">✗ Needs constant manual rule updates</text>
+      <rect x="24" y="114" width="240" height="36" rx="5" fill="#fee2e2"/>
+      <text x="144" y="136" text-anchor="middle" font-size="9" font-weight="700" fill="#991b1b">Gap: Misses Novel Threats</text>
+
+      <!-- Card 2: Black-Box ML Detector -->
+      <rect x="304" y="8" width="272" height="158" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+      <text x="320" y="34" font-size="11.5" font-weight="700" fill="#92400e">Black-Box ML Models</text>
+      <text x="320" y="56" font-size="9.5" fill="#78350f">✓ Learns complex traffic patterns</text>
+      <text x="320" y="76" font-size="9.5" fill="#78350f">✗ Outputs raw unexplained numbers</text>
+      <text x="320" y="96" font-size="9.5" fill="#78350f">✗ Analysts ignore untrusted flags</text>
+      <rect x="320" y="114" width="240" height="36" rx="5" fill="#fef3c7"/>
+      <text x="440" y="136" text-anchor="middle" font-size="9" font-weight="700" fill="#92400e">Gap: Causes Alert Fatigue</text>
+
+      <!-- Card 3: SentinelFlow -->
+      <rect x="600" y="8" width="272" height="158" rx="8" fill="#ecfdf5" stroke="#34d399" stroke-width="2"/>
+      <text x="616" y="34" font-size="11.5" font-weight="700" fill="#065f46">SentinelFlow (Hybrid + SHAP)</text>
+      <text x="616" y="56" font-size="9.5" fill="#064e3b">✓ LightGBM catches known attacks</text>
+      <text x="616" y="76" font-size="9.5" fill="#064e3b">✓ Anomaly ensemble flags zero-days</text>
+      <text x="616" y="96" font-size="9.5" fill="#064e3b">✓ Plain-English reason on every alert</text>
+      <rect x="616" y="114" width="240" height="36" rx="5" fill="#059669"/>
+      <text x="736" y="136" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">Solution: Catch More, Explain Why</text>
+    </svg>
+    """
 
     svg_arch = """
-    <svg viewBox="0 0 880 310" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:10px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+    <svg viewBox="0 0 880 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
       <defs>
         <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
           <path d="M0,0 L8,3 L0,6 Z" fill="#0284c7"/>
         </marker>
       </defs>
-      <rect x="10" y="15" width="155" height="72" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-      <text x="87" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">1. Flow Ingestion</text>
-      <text x="87" y="60" text-anchor="middle" font-size="10" fill="#334155">CICIDS2017 CSVs</text>
-      <text x="87" y="74" text-anchor="middle" font-size="10" fill="#334155">Clean &amp; Dedupe</text>
+      <rect x="10" y="12" width="155" height="68" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="87" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">1. Flow Ingestion</text>
+      <text x="87" y="53" text-anchor="middle" font-size="9.5" fill="#334155">CICIDS2017 CSVs</text>
+      <text x="87" y="67" text-anchor="middle" font-size="9.5" fill="#334155">Clean &amp; Dedupe</text>
+      <line x1="165" y1="46" x2="205" y2="46" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
 
-      <line x1="165" y1="51" x2="205" y2="51" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
+      <rect x="207" y="12" width="165" height="68" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="289" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">2. Storage &amp; SQL</text>
+      <text x="289" y="53" text-anchor="middle" font-size="9.5" fill="#334155">PostgreSQL / SQLite</text>
+      <text x="289" y="67" text-anchor="middle" font-size="9.5" fill="#334155">8 Analyst Queries</text>
+      <line x1="372" y1="46" x2="412" y2="46" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
 
-      <rect x="207" y="15" width="165" height="72" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-      <text x="289" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">2. Storage &amp; SQL</text>
-      <text x="289" y="60" text-anchor="middle" font-size="10" fill="#334155">PostgreSQL / SQLite</text>
-      <text x="289" y="74" text-anchor="middle" font-size="10" fill="#334155">8 SOC SQL Queries</text>
+      <rect x="414" y="12" width="180" height="68" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+      <text x="504" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">3. Feature Pipeline</text>
+      <text x="504" y="53" text-anchor="middle" font-size="9.5" fill="#334155">Prune 17 Constant Cols</text>
+      <text x="504" y="67" text-anchor="middle" font-size="9.5" fill="#334155">Log1p Skewed Features</text>
+      <line x1="594" y1="46" x2="640" y2="46" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
 
-      <line x1="372" y1="51" x2="412" y2="51" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
+      <rect x="642" y="12" width="225" height="68" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
+      <text x="754" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e1b4b">4. Unified Model Bundle</text>
+      <text x="754" y="53" text-anchor="middle" font-size="9.5" fill="#312e81">sentinelflow_v1.joblib</text>
+      <text x="754" y="67" text-anchor="middle" font-size="9.5" fill="#312e81">MLflow Tracked (v1.0.0)</text>
 
-      <rect x="414" y="15" width="180" height="72" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-      <text x="504" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">3. Feature Pipeline</text>
-      <text x="504" y="60" text-anchor="middle" font-size="10" fill="#334155">Drop 17 Constants</text>
-      <text x="504" y="74" text-anchor="middle" font-size="10" fill="#334155">Log1p Heavy Tails (55 feats)</text>
+      <line x1="504" y1="80" x2="504" y2="115" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
 
-      <line x1="594" y1="51" x2="640" y2="51" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
+      <rect x="20" y="117" width="250" height="72" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+      <text x="145" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">Supervised Classifier</text>
+      <text x="145" y="156" text-anchor="middle" font-size="9.5" fill="#991b1b">Optuna-Tuned LightGBM (8 classes)</text>
+      <text x="145" y="172" text-anchor="middle" font-size="9.5" fill="#991b1b">Macro-F1: 0.9428 | Benign FPR: 0.21%</text>
 
-      <rect x="642" y="15" width="225" height="72" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
-      <text x="754" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">4. Unified Model Bundle</text>
-      <text x="754" y="58" text-anchor="middle" font-size="10" fill="#312e81">models/sentinelflow_v1.joblib</text>
-      <text x="754" y="73" text-anchor="middle" font-size="10" fill="#312e81">MLflow Tracked (v1.0.0)</text>
+      <rect x="305" y="117" width="270" height="72" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="440" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="#581c87">Unsupervised Anomaly Ensemble</text>
+      <text x="440" y="156" text-anchor="middle" font-size="9.5" fill="#6b21a8">IsoForest + LOF + Top-5 Z-Score</text>
+      <text x="440" y="172" text-anchor="middle" font-size="9.5" fill="#6b21a8">Benign-Only Fit | Threshold: 0.9623 (p99)</text>
 
-      <!-- Lower row -->
-      <line x1="504" y1="87" x2="504" y2="128" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arrow)"/>
+      <rect x="610" y="117" width="257" height="72" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="738" y="139" text-anchor="middle" font-size="11.5" font-weight="700" fill="#064e3b">Explainability Layer</text>
+      <text x="738" y="156" text-anchor="middle" font-size="9.5" fill="#065f46">SHAP TreeExplainer + Z-Deviations</text>
+      <text x="738" y="172" text-anchor="middle" font-size="9.5" fill="#065f46">Plain-English Alert Reasons</text>
 
-      <rect x="20" y="130" width="250" height="75" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-      <text x="145" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Supervised Classifier</text>
-      <text x="145" y="170" text-anchor="middle" font-size="10" fill="#991b1b">Optuna-Tuned LightGBM (8 classes)</text>
-      <text x="145" y="186" text-anchor="middle" font-size="10" fill="#991b1b">Macro-F1: 0.9428 | Benign FPR: 0.21%</text>
+      <line x1="145" y1="189" x2="145" y2="216" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="440" y1="189" x2="440" y2="216" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="738" y1="189" x2="738" y2="216" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="145" y1="216" x2="738" y2="216" stroke="#0284c7" stroke-width="1.6"/>
 
-      <rect x="305" y="130" width="270" height="75" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
-      <text x="440" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#581c87">Unsupervised Anomaly Ensemble</text>
-      <text x="440" y="170" text-anchor="middle" font-size="10" fill="#6b21a8">IsoForest + LOF (novelty) + Top-5 Z-Score</text>
-      <text x="440" y="186" text-anchor="middle" font-size="10" fill="#6b21a8">Benign-Only Fit | Threshold: 0.9623 (p99)</text>
-
-      <rect x="610" y="130" width="257" height="75" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
-      <text x="738" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">Explainability Layer</text>
-      <text x="738" y="170" text-anchor="middle" font-size="10" fill="#065f46">SHAP TreeExplainer + Z-Deviations</text>
-      <text x="738" y="186" text-anchor="middle" font-size="10" fill="#065f46">Plain-Language Alert Reasons</text>
-
-      <line x1="145" y1="205" x2="145" y2="238" stroke="#0284c7" stroke-width="1.6"/>
-      <line x1="440" y1="205" x2="440" y2="238" stroke="#0284c7" stroke-width="1.6"/>
-      <line x1="738" y1="205" x2="738" y2="238" stroke="#0284c7" stroke-width="1.6"/>
-      <line x1="145" y1="238" x2="738" y2="238" stroke="#0284c7" stroke-width="1.6"/>
-
-      <rect x="140" y="246" width="600" height="52" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
-      <text x="440" y="268" text-anchor="middle" font-size="12" font-weight="700" fill="#f8fafc">5. Serving &amp; SOC Operations Layer</text>
-      <text x="440" y="286" text-anchor="middle" font-size="10.5" fill="#bae6fd">FastAPI (/health, /score, /alerts) · Streamlit Live SOC Dashboard · Docker Compose</text>
+      <rect x="130" y="224" width="620" height="46" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="440" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f8fafc">5. Serving &amp; SOC Operations Layer</text>
+      <text x="440" y="261" text-anchor="middle" font-size="9.8" fill="#bae6fd">FastAPI (&lt; 5 ms scoring) · Live Streamlit SOC Dashboard · Docker Compose</text>
     </svg>
     """
+
+    svg_funnel = """
+    <svg viewBox="0 0 880 120" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="f-arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#0369a1"/>
+        </marker>
+      </defs>
+      <rect x="8" y="14" width="190" height="86" rx="7" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+      <text x="103" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Raw Daily CSVs</text>
+      <text x="103" y="57" text-anchor="middle" font-size="9.5" fill="#334155">113,950 flows</text>
+      <text x="103" y="73" text-anchor="middle" font-size="9.5" fill="#334155">75 raw columns</text>
+      <text x="103" y="89" text-anchor="middle" font-size="8.5" fill="#64748b">Stray spaces &amp; Inf rates</text>
+      <line x1="198" y1="57" x2="228" y2="57" stroke="#0369a1" stroke-width="1.8" marker-end="url(#f-arr)"/>
+
+      <rect x="230" y="14" width="195" height="86" rx="7" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.6"/>
+      <text x="327" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">Clean &amp; Deduplicate</text>
+      <text x="327" y="57" text-anchor="middle" font-size="9.5" fill="#1e293b">Remove Inf/NaN rows</text>
+      <text x="327" y="73" text-anchor="middle" font-size="9.5" fill="#1e293b">Map 12+ labels &rarr; 8 classes</text>
+      <text x="327" y="89" text-anchor="middle" font-size="8.5" fill="#475569">Cast float64 &rarr; float32</text>
+      <line x1="425" y1="57" x2="455" y2="57" stroke="#0369a1" stroke-width="1.8" marker-end="url(#f-arr)"/>
+
+      <rect x="457" y="14" width="195" height="86" rx="7" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6"/>
+      <text x="554" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3730a3">Prune &amp; Log1p Scale</text>
+      <text x="554" y="57" text-anchor="middle" font-size="9.5" fill="#1e293b">Drop 17 constant cols</text>
+      <text x="554" y="73" text-anchor="middle" font-size="9.5" fill="#1e293b">Drop 3 ID/label cols</text>
+      <text x="554" y="89" text-anchor="middle" font-size="8.5" fill="#4338ca">log1p on 18 heavy-tail cols</text>
+      <line x1="652" y1="57" x2="682" y2="57" stroke="#0369a1" stroke-width="1.8" marker-end="url(#f-arr)"/>
+
+      <rect x="684" y="14" width="188" height="86" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="778" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">ML-Ready Split</text>
+      <text x="778" y="57" text-anchor="middle" font-size="9.8" font-weight="700" fill="#064e3b">55 Active Features</text>
+      <text x="778" y="73" text-anchor="middle" font-size="9.2" fill="#065f46">Train: 91,160 (80%)</text>
+      <text x="778" y="89" text-anchor="middle" font-size="9.2" fill="#065f46">Test: 22,790 (20% once)</text>
+    </svg>
+    """
+
+    svg_decision_flow = """
+    <svg viewBox="0 0 880 225" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto 12px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <defs>
+        <marker id="d-arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#334155"/>
+        </marker>
+      </defs>
+
+      <!-- Incoming flow -->
+      <rect x="10" y="78" width="145" height="64" rx="8" fill="#0f172a"/>
+      <text x="82" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#f8fafc">Incoming Flow</text>
+      <text x="82" y="123" text-anchor="middle" font-size="9" fill="#94a3b8">55 sanitized features</text>
+      <line x1="155" y1="110" x2="195" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#d-arr)"/>
+
+      <!-- Decision 1 -->
+      <rect x="197" y="68" width="215" height="84" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>
+      <text x="304" y="92" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">Layer 1: LightGBM Classifier</text>
+      <text x="304" y="110" text-anchor="middle" font-size="9.2" fill="#1e293b">Predicted Attack != Benign</text>
+      <text x="304" y="125" text-anchor="middle" font-size="9.2" fill="#1e293b">AND Confidence &ge; 0.80?</text>
+
+      <!-- YES -> Known Attack -->
+      <line x1="304" y1="68" x2="304" y2="28" stroke="#dc2626" stroke-width="1.8"/>
+      <line x1="304" y1="28" x2="452" y2="28" stroke="#dc2626" stroke-width="1.8" marker-end="url(#d-arr)"/>
+      <text x="370" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="#dc2626">YES (Known Signature)</text>
+      <rect x="455" y="6" width="415" height="48" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+      <text x="470" y="26" font-size="10.5" font-weight="700" fill="#991b1b">ALERT: known_attack (e.g., DoS, PortScan, BruteForce)</text>
+      <text x="470" y="43" font-size="8.8" fill="#7f1d1d">Reason attached via SHAP TreeExplainer top-3 contributing features</text>
+
+      <!-- NO -> Layer 2 -->
+      <line x1="412" y1="110" x2="462" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#d-arr)"/>
+      <text x="437" y="102" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">NO</text>
+
+      <rect x="464" y="68" width="215" height="84" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="2"/>
+      <text x="571" y="92" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6b21a8">Layer 2: Anomaly Ensemble</text>
+      <text x="571" y="109" text-anchor="middle" font-size="9" fill="#1e293b">IsoForest + LOF + Top-5 Z-Score</text>
+      <text x="571" y="124" text-anchor="middle" font-size="9.2" fill="#1e293b">Anomaly Score &ge; 0.9623?</text>
+
+      <!-- YES -> Zero-Day -->
+      <line x1="571" y1="152" x2="571" y2="194" stroke="#9333ea" stroke-width="1.8"/>
+      <line x1="571" y1="194" x2="455" y2="194" stroke="#9333ea" stroke-width="1.8" marker-end="url(#d-arr)"/>
+      <text x="588" y="176" text-anchor="start" font-size="9" font-weight="700" fill="#7e22ce">YES</text>
+      <rect x="145" y="168" width="306" height="50" rx="7" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="160" y="188" font-size="10.2" font-weight="700" fill="#581c87">ALERT: suspicious_unknown (Zero-Day)</text>
+      <text x="160" y="205" font-size="8.6" fill="#6b21a8">Reason: Top-3 Z-score deviations (+N&sigma; from normal)</text>
+
+      <!-- NO -> Benign -->
+      <line x1="679" y1="110" x2="725" y2="110" stroke="#059669" stroke-width="1.8" marker-end="url(#d-arr)"/>
+      <text x="702" y="102" text-anchor="middle" font-size="9" font-weight="700" fill="#059669">NO</text>
+      <rect x="727" y="80" width="143" height="60" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="798" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">benign</text>
+      <text x="798" y="123" text-anchor="middle" font-size="8.8" fill="#064e3b">Normal baseline traffic</text>
+    </svg>
+    """
+
+    svg_alert_anatomy = """
+    <svg viewBox="0 0 880 155" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:840px;margin:8px auto;display:block;font-family:'Segoe UI',Arial,sans-serif;">
+      <!-- Left Alert: Known Attack -->
+      <rect x="10" y="8" width="420" height="138" rx="8" fill="#0f172a" stroke="#ef4444" stroke-width="2"/>
+      <rect x="24" y="20" width="88" height="20" rx="4" fill="#dc2626"/>
+      <text x="68" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">KNOWN ATTACK</text>
+      <text x="122" y="34" font-size="11" font-weight="700" fill="#f8fafc">Class: DoS  |  Confidence: 99.4%  |  Anomaly: 1.000</text>
+      <text x="24" y="58" font-size="9.2" font-weight="700" fill="#38bdf8">SHAP Plain-English Reason:</text>
+      <text x="24" y="75" font-size="8.8" fill="#e2e8f0">• outbound packet count = 6.11 (log1p) raises score</text>
+      <text x="24" y="91" font-size="8.8" fill="#e2e8f0">• inbound payload volume = 12.8 (log1p) raises score</text>
+      <text x="24" y="107" font-size="8.8" fill="#e2e8f0">• connection length (duration) = 14.8 raises score</text>
+      <text x="24" y="131" font-size="8.5" fill="#94a3b8">Analyst Action: Enforce HTTP timeouts &amp; per-IP rate limits on 80/443/8080</text>
+
+      <!-- Right Alert: Zero-Day -->
+      <rect x="450" y="8" width="420" height="138" rx="8" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+      <rect x="464" y="20" width="112" height="20" rx="4" fill="#9333ea"/>
+      <text x="520" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">ZERO-DAY UNKNOWN</text>
+      <text x="586" y="34" font-size="11" font-weight="700" fill="#f8fafc">Class: None  |  Anomaly: 0.989 (&ge; 0.962)</text>
+      <text x="464" y="58" font-size="9.2" font-weight="700" fill="#c084fc">Statistical Z-Score Deviation Reason:</text>
+      <text x="464" y="75" font-size="8.8" fill="#e2e8f0">• connection length = 5.99e+07 (+8.4&sigma; from normal)</text>
+      <text x="464" y="91" font-size="8.8" fill="#e2e8f0">• destination_port = 8080 (+5.2&sigma; from normal)</text>
+      <text x="464" y="107" font-size="8.8" fill="#e2e8f0">• data transfer rate = 4.2e+05 (+3.8&sigma; from normal)</text>
+      <text x="464" y="131" font-size="8.5" fill="#94a3b8">Analyst Action: Inspect host/PCAP; label &amp; retrain if confirmed malicious</text>
+    </svg>
+    """
+
+    # Build clean color-coded Threat Cards from THREAT_PROFILES + verified stats
+    from sentinelflow.explain.threats import THREAT_PROFILES
+    threat_stats = {
+        "DoS": ("7,000 flows (6.14%)", "11.85 s avg | 401.2 pkts | 303.7 KB", "Supervised F1: 0.8374 · Zero-Day: 83.79%"),
+        "DDoS": ("4,000 flows (3.51%)", "35.02 s avg | 19.1 pkts | Ports 80, 443, 8080", "Supervised F1: 0.7984 · Zero-Day: 44.50%"),
+        "PortScan": ("4,500 flows (3.95%)", "249 us avg | 1.2 pkts | 40 B | Random ports", "Supervised F1: 0.9994 · Zero-Day: 100.00%"),
+        "BruteForce": ("3,500 flows (3.07%)", "27.6 ms avg | 32.0 pkts | Ports 21 & 22", "Supervised F1: 1.0000 · Zero-Day: 24.71%"),
+        "WebAttack": ("1,450 flows (1.27%)", "200 ms avg | 1,108.7 B pkt size | 44.0 KB", "Supervised F1: 0.9085 · Zero-Day: 81.38%"),
+        "Botnet": ("1,200 flows (1.05%)", "8.00 s avg | 19.5 pkts | Ports 6667, 80, 4444", "Supervised F1: 1.0000 · Zero-Day: 0.83%"),
+        "Other": ("300 flows (0.26%)", "4.04 s avg | 73.0 pkts | Ports 443, 4444, 22", "Supervised F1: 1.0000 · Zero-Day: 83.33%"),
+        "Zero-Day": ("Novel Unseen Traffic", "Confidence < 0.80 & Anomaly Score >= 0.9623", "Calibrated at <= 1.0% Benign FPR"),
+    }
+    sev_color = {
+        "Critical": ("#dc2626", "#fef2f2"),
+        "High": ("#ea580c", "#fff7ed"),
+        "Medium": ("#d97706", "#fffbeb"),
+        "Unknown / High": ("#9333ea", "#faf5ff"),
+    }
+
+    threat_cards_html = []
+    for key in ["DoS", "DDoS", "PortScan", "BruteForce", "WebAttack", "Botnet", "Other", "Zero-Day"]:
+        prof = THREAT_PROFILES[key]
+        vol, footprint, perf = threat_stats[key]
+        border_c, bg_c = sev_color.get(prof["severity"], ("#0284c7", "#f8fafc"))
+        mit_items = "".join(
+            f"<li>{html.escape(m).replace('`/var/log/auth.log`', '<code>/var/log/auth.log</code>')}</li>"
+            for m in prof["mitigation"]
+        )
+        threat_cards_html.append(f"""
+        <div class="threat-card" style="border-left:4px solid {border_c};">
+          <div class="tc-head" style="background:{bg_c};">
+            <strong>{html.escape(prof['title'])}</strong>
+            <span class="tc-badge" style="background:{border_c};">{html.escape(prof['severity'])} · {html.escape(prof['mitre_tactic'])}</span>
+          </div>
+          <div class="tc-body">
+            <div class="tc-pills">
+              <span><strong>Volume:</strong> {html.escape(vol)}</span>
+              <span><strong>Telemetry:</strong> {html.escape(footprint)}</span>
+              <span><strong>Detection:</strong> {html.escape(perf)}</span>
+            </div>
+            <p><strong>What it is:</strong> {html.escape(prof['summary'])}</p>
+            <p><strong>How SentinelFlow spots it:</strong> {html.escape(prof['flow_indicators'])}</p>
+            <p style="margin-bottom:2px;"><strong>Recommended Analyst Response:</strong></p>
+            <ul>{mit_items}</ul>
+          </div>
+        </div>
+        """)
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
@@ -171,16 +360,16 @@ def build_project_report_pdf(browser_exe: str) -> Path:
 <style>
   @page {{
     size: A4;
-    margin: 15mm 14mm 15mm 14mm;
+    margin: 14mm 14mm 14mm 14mm;
     @bottom-right {{
       content: "Page " counter(page) " of " counter(pages);
-      font-size: 9pt;
+      font-size: 8.5pt;
       color: #64748b;
       font-family: 'Segoe UI', Arial, sans-serif;
     }}
     @bottom-left {{
       content: "SentinelFlow v1.0.0 — Project Report";
-      font-size: 9pt;
+      font-size: 8.5pt;
       color: #64748b;
       font-family: 'Segoe UI', Arial, sans-serif;
     }}
@@ -192,8 +381,8 @@ def build_project_report_pdf(browser_exe: str) -> Path:
   body {{
     font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
     color: #1e293b;
-    line-height: 1.44;
-    font-size: 9.6pt;
+    line-height: 1.45;
+    font-size: 9.5pt;
     margin: 0;
   }}
   .cover {{
@@ -201,8 +390,8 @@ def build_project_report_pdf(browser_exe: str) -> Path:
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 225mm;
-    max-height: 245mm;
+    min-height: 235mm;
+    max-height: 252mm;
     padding: 6mm 4mm;
     border-top: 6px solid #0284c7;
   }}
@@ -225,15 +414,15 @@ def build_project_report_pdf(browser_exe: str) -> Path:
     border: none;
   }}
   .cover-sub {{
-    font-size: 13pt;
+    font-size: 12.5pt;
     color: #475569;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }}
   .kpi-grid {{
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
-    margin: 22px 0;
+    margin: 18px 0;
   }}
   .kpi {{
     background: #f8fafc;
@@ -242,235 +431,335 @@ def build_project_report_pdf(browser_exe: str) -> Path:
     border-radius: 6px;
     padding: 10px 12px;
   }}
-  .kpi-val {{
-    font-size: 16pt;
-    font-weight: 700;
-    color: #0f172a;
-  }}
-  .kpi-lbl {{
-    font-size: 8.5pt;
-    color: #64748b;
-    margin-top: 2px;
-  }}
-  .meta-box {{
+  .kpi-val {{ font-size: 16pt; font-weight: 700; color: #0f172a; }}
+  .kpi-lbl {{ font-size: 8.5pt; color: #64748b; margin-top: 2px; }}
+  .toc {{
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     padding: 14px 18px;
-    font-size: 9.5pt;
+    margin-bottom: 16px;
   }}
-  .meta-box p {{ margin: 4px 0; }}
-  h1, h2, h3 {{
-    color: #0f172a;
-    page-break-after: avoid;
-    break-after: avoid;
+  .toc ol {{ margin: 6px 0 0 18px; padding: 0; }}
+  .toc li {{ margin: 4px 0; }}
+  .meta-box {{
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 9pt;
   }}
+  .meta-box p {{ margin: 3px 0; }}
+  h1, h2, h3 {{ color: #0f172a; page-break-after: avoid; break-after: avoid; }}
   h1 {{
-    font-size: 16pt;
+    font-size: 15pt;
     border-bottom: 2px solid #0284c7;
     padding-bottom: 4px;
-    margin-top: 22px;
+    margin: 14px 0 10px 0;
   }}
-  h2 {{
-    font-size: 12.5pt;
-    color: #0369a1;
-    margin-top: 16px;
+  h2 {{ font-size: 11.8pt; color: #0369a1; margin: 12px 0 6px 0; }}
+  .takeaway {{
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-left: 4px solid #0284c7;
+    border-radius: 5px;
+    padding: 8px 12px;
+    margin: 8px 0 12px 0;
+    font-size: 9.2pt;
+    page-break-inside: avoid;
   }}
-  h3 {{
-    font-size: 10.8pt;
-    margin-top: 12px;
+  .chart-wrap {{
+    text-align: center;
+    margin: 8px 0 12px 0;
+    page-break-inside: avoid;
+  }}
+  .chart-wrap img {{
+    max-width: 96%;
+    max-height: 92mm;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+  }}
+  .chart-cap {{
+    font-size: 8.4pt;
+    color: #475569;
+    margin-top: 4px;
+    font-style: italic;
+  }}
+  .two-col {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+    margin: 6px 0;
   }}
   table {{
     width: 100%;
     border-collapse: collapse;
-    margin: 10px 0 14px 0;
-    font-size: 8.8pt;
+    margin: 8px 0 12px 0;
+    font-size: 8.5pt;
     page-break-inside: avoid;
   }}
   th {{
     background-color: #0f172a;
     color: #f8fafc;
     text-align: left;
-    padding: 6px 8px;
+    padding: 5.5px 7px;
     font-weight: 600;
   }}
-  td {{
-    border-bottom: 1px solid #cbd5e1;
-    padding: 5px 8px;
-    vertical-align: top;
-  }}
-  tr:nth-child(even) td {{
-    background-color: #f8fafc;
-  }}
+  td {{ border-bottom: 1px solid #cbd5e1; padding: 4.5px 7px; vertical-align: top; }}
+  tr:nth-child(even) td {{ background-color: #f8fafc; }}
   code {{
     background: #f1f5f9;
     padding: 1px 4px;
     border-radius: 3px;
     font-family: Consolas, 'Courier New', monospace;
-    font-size: 8.8pt;
+    font-size: 8.5pt;
     color: #0f172a;
   }}
-  pre {{
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-left: 3px solid #0284c7;
-    padding: 8px 10px;
-    border-radius: 4px;
-    font-family: Consolas, 'Courier New', monospace;
-    font-size: 8.5pt;
-    white-space: pre-wrap;
-    page-break-inside: avoid;
+  .threat-grid {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 6px;
   }}
-  .chart-wrap {{
-    text-align: center;
-    margin: 12px 0;
-    page-break-inside: avoid;
-  }}
-  .chart-wrap img {{
-    max-width: 92%;
-    max-height: 95mm;
+  .threat-card {{
     border: 1px solid #cbd5e1;
     border-radius: 6px;
+    overflow: hidden;
+    page-break-inside: avoid;
+    display: flex;
+    flex-direction: column;
   }}
-  .chart-cap {{
-    font-size: 8.5pt;
-    color: #475569;
-    margin-top: 4px;
-    font-style: italic;
+  .tc-head {{
+    padding: 5.5px 9px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 9pt;
   }}
-  .page-break {{ page-break-before: always; }}
-  .toc {{
+  .tc-head strong {{ display: block; margin-bottom: 3px; }}
+  .tc-badge {{
+    display: inline-block;
+    color: #ffffff;
+    font-size: 7.3pt;
+    font-weight: 700;
+    padding: 1.5px 7px;
+    border-radius: 4px;
+  }}
+  .tc-body {{ padding: 6px 9px; font-size: 8.1pt; line-height: 1.38; }}
+  .tc-body p {{ margin: 3px 0; }}
+  .tc-body ul {{ margin: 2px 0 2px 15px; padding: 0; }}
+  .tc-body li {{ margin: 1.5px 0; }}
+  .tc-pills {{
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 14px 18px;
-    margin-bottom: 18px;
+    border-radius: 4px;
+    padding: 4px 7px;
+    margin-bottom: 4px;
+    font-size: 7.7pt;
   }}
-  .toc ol {{ margin: 6px 0 0 18px; padding: 0; }}
-  .toc li {{ margin: 4px 0; }}
+  .page-break {{ page-break-before: always; }}
 </style>
 </head>
 <body>
 
 <div class="cover">
   <div>
-    <span class="cover-tag">Technical Project Report · v1.0.0</span>
+    <span class="cover-tag">Visual Technical Project Report · v1.0.0</span>
     <h1>SentinelFlow</h1>
     <div class="cover-sub">
       ML-Powered Network Threat Analytics Platform<br/>
-      <em>"Catch more, explain why" — Supervised Intrusion Classification, Unsupervised Zero-Day Detection &amp; SHAP Explainability</em>
+      <em>"Catch more, explain why" — Clear visual guide to architecture, threat detection, zero-day defense &amp; explainability</em>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi">
-        <div class="kpi-val">0.9428</div>
-        <div class="kpi-lbl">Held-Out Macro-F1</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-val">0.21%</div>
-        <div class="kpi-lbl">Benign False-Positive Rate</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-val">100.0%</div>
-        <div class="kpi-lbl">Zero-Day PortScan Recall</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-val">15 / 15</div>
-        <div class="kpi-lbl">Automated Pytest Checks</div>
-      </div>
+      <div class="kpi"><div class="kpi-val">0.9428</div><div class="kpi-lbl">Held-Out Macro-F1</div></div>
+      <div class="kpi"><div class="kpi-val">0.21%</div><div class="kpi-lbl">Benign False-Positive Rate</div></div>
+      <div class="kpi"><div class="kpi-val">100.0%</div><div class="kpi-lbl">Zero-Day PortScan Recall</div></div>
+      <div class="kpi"><div class="kpi-val">15 / 15</div><div class="kpi-lbl">Automated Pytest Checks</div></div>
     </div>
 
     <div class="toc">
-      <strong>Table of Contents</strong>
+      <strong>Report Sections</strong>
       <ol>
-        <li>Executive Summary, Goals &amp; System Architecture</li>
-        <li>Data Ingestion, Hygiene &amp; Exploratory Analysis</li>
-        <li>Evaluation Protocol &amp; Classification Benchmarks</li>
-        <li>SHAP Explainability &amp; Unsupervised Zero-Day Detection</li>
-        <li>Detailed Threat Intelligence &amp; Mitigation Playbooks</li>
-        <li>Architectural Decisions, Serving Stack &amp; Limitations</li>
+        <li>The Security Problem &amp; How SentinelFlow Works</li>
+        <li>Network Flow Data, Cleanup Funnel &amp; Class Imbalance</li>
+        <li>Traffic Signatures &amp; Feature Correlation Insights</li>
+        <li>Model Comparison &amp; Anti-Gaming Evaluation</li>
+        <li>Per-Class Accuracy &amp; Confusion Analysis</li>
+        <li>How Zero-Day Detection Works (Unsupervised Layer)</li>
+        <li>Explainability ("Explain Why") &amp; Alert Anatomy</li>
+        <li>Detected Threats Playbook (Visual Threat Cards)</li>
+        <li>Serving Stack, Architectural Decisions &amp; Limitations</li>
       </ol>
     </div>
   </div>
 
   <div class="meta-box">
-    <p><strong>Project Repository:</strong> https://github.com/kazz06n-ai/sentinal-flow.git</p>
-    <p><strong>Corpus Analyzed:</strong> 113,950 Cleaned Network Flows (75 Columns, 8 Canonical Traffic Groups)</p>
-    <p><strong>Serving Stack:</strong> FastAPI (:8000), Streamlit SOC Dashboard (:8501), Docker Compose, PostgreSQL/SQLite, MLflow</p>
+    <p><strong>GitHub Repository:</strong> https://github.com/kazz06n-ai/sentinal-flow.git</p>
+    <p><strong>Corpus Analyzed:</strong> 113,950 Cleaned Network Flows (80% Train: 91,160 · 20% Test: 22,790)</p>
+    <p><strong>Live Serving Stack:</strong> FastAPI (:8000, &lt; 5 ms latency) · Streamlit SOC Dashboard (:8501) · Docker Compose</p>
     <p><strong>Report Date:</strong> 2026-11-28</p>
   </div>
 </div>
 
-<h1>1. Executive Summary &amp; System Architecture</h1>
+<h1>1. The Security Problem &amp; How SentinelFlow Works</h1>
 <p>
-  SentinelFlow is a network-security machine learning platform that inspects bidirectional flow metadata (ports, packet counts, byte volumes, durations, inter-arrival times, and TCP flags) instead of blocking live traffic. It solves two structural failure modes in enterprise intrusion detection:
+  Traditional network security tools fail in two opposite ways: signature firewalls miss brand-new attacks that aren't in a rule list yet, while black-box AI tools overwhelm SOC analysts with mysterious scores that nobody trusts. SentinelFlow reads lightweight network flow metadata (ports, packet counts, byte volume, connection length, TCP flags) without blocking live packets and solves both gaps together.
 </p>
-<ul>
-  <li><strong>Missed Novel Attacks:</strong> Signature-based firewalls only match documented rules. SentinelFlow runs an unsupervised anomaly ensemble (Isolation Forest, Local Outlier Factor, and Top-5 Z-Score deviations) fitted strictly on normal baseline traffic to flag unseen threats as <code>suspicious_unknown</code>.</li>
-  <li><strong>Alert Fatigue:</strong> Black-box ML produces raw scores analysts distrust. SentinelFlow attaches plain-language SHAP attributions and Z-score deviations to every alert.</li>
-</ul>
-
+{svg_compare}
+<h2>End-to-End Platform Architecture</h2>
 {svg_arch}
 
-<h2>1.1 Success Criteria vs. Achieved Measurements</h2>
+<div class="page-break"></div>
+<h1>2. Network Flow Data, Cleanup Funnel &amp; Class Imbalance</h1>
+<p>
+  Raw network captures from CICIDS2017 are messy: column headers contain extra spaces, zero-duration flows create infinity (<code>Inf</code>) rates, web-attack labels contain garbled characters, and duplicate rows can leak between training and testing. SentinelFlow runs a single deterministic cleaning script and feature pipeline to turn raw logs into clean ML inputs.
+</p>
+{svg_funnel}
+<div class="chart-wrap">
+  <img src="{chart_dist}" alt="Attack Group Distribution"/>
+  <div class="chart-cap">Figure 1: Traffic breakdown across 113,950 cleaned flows (log scale). Normal Benign traffic makes up 80.74% of all flows.</div>
+</div>
+<div class="takeaway">
+  <strong>Why This Matters:</strong> Because 4 out of 5 flows are normal Benign traffic, a lazy model that always guesses "Benign" still looks 80.7% accurate while missing 100% of attacks. That is why SentinelFlow uses <strong>Macro-F1</strong>, which scores every rare attack equally.
+</div>
+
+<div class="page-break"></div>
+<h1>3. Traffic Signatures &amp; Feature Correlation Insights</h1>
+<p>
+  Running our 8 SQL analytics queries on the cleaned flow database reveals clear physical differences between normal traffic and attacks. Some network attributes mirror each other closely (for example, forward packet length mean and standard deviation), so mapping correlations helps avoid redundant noise.
+</p>
 <table>
   <thead>
-    <tr><th>Criterion</th><th>Target</th><th>Measured Result</th><th>Status</th></tr>
+    <tr><th>Traffic Group</th><th>Flows (Share)</th><th>Avg Duration</th><th>Avg Packets</th><th>Avg Bytes</th><th>Top Target Ports</th></tr>
   </thead>
   <tbody>
-    <tr><td>Held-Out Macro-F1</td><td>Clearly above RF / SVM baselines</td><td><strong>0.9428</strong> (vs LinearSVC 0.7642, RF 0.9348, Dummy 0.1117)</td><td>Met</td></tr>
-    <tr><td>Rare-Class Recall</td><td>Reported individually per class</td><td>Botnet 100%, BruteForce 100%, WebAttack 94.14%, Other 100%</td><td>Met</td></tr>
-    <tr><td>Benign False-Positive Rate</td><td>&le; 1.0%</td><td><strong>0.21%</strong> supervised / <strong>0.85%</strong> unsupervised p99</td><td>Met</td></tr>
-    <tr><td>Single-Flow Latency</td><td>&lt; 100 ms on laptop</td><td><strong>&lt; 5 ms</strong> per single-flow API score</td><td>Met</td></tr>
-    <tr><td>Automated Testing</td><td>Clean pytest pass</td><td><strong>15 / 15 passed</strong> (data, pipeline, decision, API, smoke)</td><td>Met</td></tr>
+    <tr><td><strong>Benign</strong></td><td>92,000 (80.74%)</td><td>1.00 s</td><td>9.0</td><td>4.96 KB</td><td>443, 80, 53</td></tr>
+    <tr><td><strong>DoS</strong></td><td>7,000 (6.14%)</td><td>11.85 s</td><td>401.2</td><td>303.71 KB</td><td>8080, 443, 80</td></tr>
+    <tr><td><strong>PortScan</strong></td><td>4,500 (3.95%)</td><td>249 &mu;s</td><td>1.2</td><td>48 B</td><td>Random ephemeral ports</td></tr>
+    <tr><td><strong>DDoS</strong></td><td>4,000 (3.51%)</td><td>35.02 s</td><td>19.1</td><td>1.11 KB</td><td>80, 443, 8080</td></tr>
+    <tr><td><strong>BruteForce</strong></td><td>3,500 (3.07%)</td><td>27.6 ms</td><td>32.0</td><td>3.59 KB</td><td>21 (FTP), 22 (SSH)</td></tr>
+    <tr><td><strong>WebAttack</strong></td><td>1,450 (1.27%)</td><td>200 ms</td><td>39.2</td><td>44.03 KB</td><td>8080, 443, 80</td></tr>
+    <tr><td><strong>Botnet</strong></td><td>1,200 (1.05%)</td><td>8.00 s</td><td>19.5</td><td>2.81 KB</td><td>6667, 80, 4444</td></tr>
+    <tr><td><strong>Other</strong></td><td>300 (0.26%)</td><td>4.04 s</td><td>73.0</td><td>40.32 KB</td><td>443, 4444, 22</td></tr>
+  </tbody>
+</table>
+<div class="chart-wrap">
+  <img src="{chart_corr}" alt="Feature Correlation Heatmap" style="max-height:105mm;"/>
+  <div class="chart-cap">Figure 2: Correlation heatmap of the top 20 numeric flow features. Red blocks show strongly correlated feature clusters.</div>
+</div>
+
+<div class="page-break"></div>
+<h1>4. Model Comparison &amp; Anti-Gaming Evaluation</h1>
+<p>
+  To keep results completely honest, we locked our evaluation rules before writing any training code (<code>docs/eval_protocol.md</code>). The 20% held-out test set (<strong>22,790 flows</strong>) was kept untouched during all baseline runs and Optuna hyperparameter tuning, and evaluated <strong>exactly once</strong> at the end.
+</p>
+<div class="chart-wrap">
+  <img src="{chart_models}" alt="Model Comparison Chart" style="max-height:105mm;"/>
+  <div class="chart-cap">Figure 3: Held-out Macro-F1 across all 6 tested models. Gradient-boosted trees decisively outperform linear and baseline models.</div>
+</div>
+<table>
+  <thead>
+    <tr><th>Success Metric</th><th>Target</th><th>Achieved Result</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Held-Out Macro-F1</strong></td><td>Clearly beat RF / SVM baselines</td><td><strong>0.9428</strong> (vs LinearSVC 0.7642, RF 0.9348, Dummy 0.1117)</td></tr>
+    <tr><td><strong>Overall Accuracy</strong></td><td>High across all 22,790 test flows</td><td><strong>98.02%</strong> overall accuracy</td></tr>
+    <tr><td><strong>Benign False-Positive Rate</strong></td><td>&le; 1.0% (prevent alert fatigue)</td><td><strong>0.21%</strong> (only ~2 false alarms per 1,000 normal flows)</td></tr>
+    <tr><td><strong>Single-Flow Scoring Speed</strong></td><td>&lt; 100 ms on a standard laptop</td><td><strong>&lt; 5 ms</strong> per flow via FastAPI</td></tr>
   </tbody>
 </table>
 
 <div class="page-break"></div>
-<h1>2. Data Ingestion, Hygiene &amp; Exploratory Analysis</h1>
-{analysis_html}
-
+<h1>5. Per-Class Accuracy &amp; Confusion Analysis</h1>
+<p>
+  Averaged scores can hide failures on rare attacks, so SentinelFlow inspects precision, recall, and F1 individually for every class. Five of the eight groups achieve near-perfect scores (0.99–1.00 F1), while the confusion matrix explains the single area of overlap.
+</p>
 <div class="chart-wrap">
-  <img src="{chart_dist}" alt="Class Distribution"/>
-  <div class="chart-cap">Figure 1: Traffic group distribution across 113,950 cleaned flows (log scale showing 80.74% Benign majority).</div>
+  <img src="{chart_per_class}" alt="Per Class Metrics Chart" style="max-height:92mm;"/>
+  <div class="chart-cap">Figure 4: Precision, Recall, and F1-Score for every traffic class on the 22,790-flow held-out test set.</div>
 </div>
 <div class="chart-wrap">
-  <img src="{chart_corr}" alt="Feature Correlation Heatmap"/>
-  <div class="chart-cap">Figure 2: Top-20 feature correlation matrix identifying collinear flow attributes for pruning.</div>
+  <img src="{chart_cm}" alt="Normalized Confusion Matrix" style="max-height:92mm;"/>
+  <div class="chart-cap">Figure 5: Normalized confusion matrix showing exact predictions vs. true labels.</div>
 </div>
-
-<div class="page-break"></div>
-<h1>3. Evaluation Protocol &amp; Classification Benchmarks</h1>
-{eval_html}
-<hr/>
-{results_html}
-
-<div class="chart-wrap">
-  <img src="{chart_cm}" alt="Normalized Confusion Matrix"/>
-  <div class="chart-cap">Figure 3: Normalized confusion matrix evaluated once on the 22,790-flow held-out test set.</div>
+<div class="takeaway">
+  <strong>Reading the Confusion Matrix:</strong> Notice that <strong>27% of DoS flows</strong> were predicted as <strong>DDoS</strong> (and 2% vice versa). This makes physical sense: both attacks flood HTTP/HTTPS ports (80, 443, 8080), and single-flow metadata does not include source IP count. Crucially, neither is mistaken for Benign traffic!
 </div>
 
 <div class="page-break"></div>
-<h1>4. SHAP Explainability &amp; Unsupervised Zero-Day Detection</h1>
+<h1>6. How Zero-Day Detection Works (Unsupervised Layer)</h1>
+<p>
+  Supervised classifiers only recognize attacks they have seen before. To catch brand-new ("zero-day") attacks, SentinelFlow trains three unsupervised anomaly detectors <strong>strictly on normal Benign traffic</strong> (zero attack labels ever shown): <strong>Isolation Forest</strong> (finds isolated outliers), <strong>Local Outlier Factor</strong> (detects sparse neighborhoods), and <strong>Top-5 Z-Score</strong> (spots extreme single-feature spikes). Their percentile scores are averaged and calibrated to the 99th percentile of benign validation traffic (<code>threshold = 0.9623</code>).
+</p>
+{svg_decision_flow}
 <div class="chart-wrap">
-  <img src="{chart_shap}" alt="SHAP Summary"/>
-  <div class="chart-cap">Figure 4: Global SHAP feature attributions explaining model predictions across held-out test flows.</div>
+  <img src="{chart_zeroday}" alt="Zero-Day Recall Chart" style="max-height:95mm;"/>
+  <div class="chart-cap">Figure 6: Share of each attack group flagged by the unsupervised anomaly layer without any attack training labels.</div>
 </div>
-{zeroday_html}
+<div class="takeaway">
+  <strong>Honest Strengths &amp; Gaps:</strong> Noisy, structurally extreme attacks like <strong>PortScan (100%)</strong>, <strong>DoS (83.8%)</strong>, <strong>Other Exploits (83.3%)</strong>, and <strong>WebAttack (81.4%)</strong> are caught immediately as zero-days. Stealthy <strong>Botnet C2 beacons (0.83%)</strong> intentionally mimic normal single-flow sizes and require multi-flow time periodicity to catch without signatures.
+</div>
 
 <div class="page-break"></div>
-<h1>5. Detailed Threat Intelligence &amp; Mitigation Playbooks</h1>
-{threat_html}
+<h1>7. Explainability ("Explain Why") &amp; Live Alert Anatomy</h1>
+<p>
+  Every SentinelFlow alert includes a plain-English reason explaining <em>why</em> the flow was flagged. For known attacks, <strong>SHAP TreeExplainer</strong> extracts the top 3 features driving the prediction; for zero-day anomalies, SentinelFlow reports the top 3 standard-deviation (<code>&sigma;</code>) spikes away from normal traffic.
+</p>
+<div class="two-col">
+  <div class="chart-wrap" style="margin:0;">
+    <img src="{chart_top_feat}" alt="Top 12 Features" style="max-width:100%;max-height:78mm;"/>
+    <div class="chart-cap">Figure 7: Top 12 flow features driving classifier splits.</div>
+  </div>
+  <div class="chart-wrap" style="margin:0;">
+    <img src="{chart_shap}" alt="SHAP Summary" style="max-width:100%;max-height:78mm;"/>
+    <div class="chart-cap">Figure 8: Global SHAP feature attribution distribution.</div>
+  </div>
+</div>
+<h2>Real Alert Examples Produced by SentinelFlow</h2>
+{svg_alert_anatomy}
 
 <div class="page-break"></div>
-<h1>6. Architectural Decisions, Serving &amp; Limitations</h1>
-{decisions_html}
+<h1>8. Detected Threats Playbook (Visual Threat Cards)</h1>
+<p>
+  Each card below summarizes a threat family detected by SentinelFlow—combining its real measured corpus footprint, detection performance, and step-by-step analyst remediation guidance.
+</p>
+<div class="threat-grid">
+{''.join(threat_cards_html[:4])}
+</div>
 
-<h2>6.1 Serving Layer &amp; Operational Limitations</h2>
+<div class="page-break"></div>
+<h1>8. Detected Threats Playbook (Continued)</h1>
+<div class="threat-grid">
+{''.join(threat_cards_html[4:])}
+</div>
+
+<div class="page-break"></div>
+<h1>9. Live Serving, Key Decisions &amp; Real-World Limitations</h1>
+<p>
+  SentinelFlow packages its preprocessing pipeline, tuned classifier, three anomaly detectors, reference CDFs, and SHAP explainer into one versioned file (<code>models/sentinelflow_v1.joblib</code>) served via FastAPI and visualized in a 3-tab Streamlit SOC Dashboard.
+</p>
+<table>
+  <thead>
+    <tr><th>Design Decision</th><th>Choice Made</th><th>Why It Matters</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Primary Metric</strong></td><td>Unweighted Macro-F1 (over Accuracy)</td><td>Treats rare attacks (Botnet, WebAttack) equally with the 80.7% Benign majority.</td></tr>
+    <tr><td><strong>Heavy-Tail Scaling</strong></td><td><code>log1p</code> on 18 duration/byte/rate columns</td><td>Compresses 8-order-of-magnitude bursts without clipping legitimate high-volume flows.</td></tr>
+    <tr><td><strong>LOF Scalability</strong></td><td>Subsampled <code>novelty=True</code> fit (30k–100k)</td><td>Avoids quadratic memory blow-up while keeping single-flow scoring under 5 ms.</td></tr>
+    <tr><td><strong>Zero-Day Threshold</strong></td><td>99th percentile on Benign validation only</td><td>Locks nominal false positives at &le; 1% without peeking at attack data.</td></tr>
+    <tr><td><strong>Atomic Serving</strong></td><td>Unified <code>sentinelflow_v1.joblib</code> bundle</td><td>Guarantees identical feature transforms between training and live FastAPI scoring.</td></tr>
+  </tbody>
+</table>
+
+<h2>Operational Limitations &amp; Next Steps</h2>
 <ul>
-  <li><strong>Flow Metadata Scope:</strong> Operates exclusively on bidirectional flow metadata (CICFlowMeter schema), not raw packet payloads or deep packet inspection (DPI).</li>
-  <li><strong>Simulated Live Replay:</strong> Live streaming in the Streamlit SOC dashboard replays held-out test records to <code>POST /score</code>; production deployment requires NetFlow/IPFIX or Zeek collectors.</li>
-  <li><strong>Single-Flow Temporal Blindness:</strong> While volumetric floods and port scans stand out immediately in single-flow statistics, low-and-slow Botnet C2 beacons (0.83% unsupervised recall) require multi-flow temporal aggregation for unsupervised zero-day isolation.</li>
+  <li><strong>Flow Metadata Only (No DPI):</strong> SentinelFlow inspects packet counts, sizes, ports, and timing—it cannot read encrypted payload strings inside HTTP bodies.</li>
+  <li><strong>Simulated Live Replay:</strong> The SOC dashboard replays historical test flows to <code>POST /score</code>. Live datacenter deployment requires connecting a NetFlow/IPFIX or Zeek collector.</li>
+  <li><strong>Temporal C2 Aggregation:</strong> Adding rolling host-to-host beacon interval features across consecutive flows would raise unsupervised zero-day recall on stealthy Botnet C2 traffic.</li>
 </ul>
 
 </body>

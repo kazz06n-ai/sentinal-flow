@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelflow"
+version = "1.0.0"
+description = "ML-Powered Network Threat Analytics Platform"
+authors = [{ name = "SentinelFlow Team" }]
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "joblib",
+    "fastapi",
+    "pydantic"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
